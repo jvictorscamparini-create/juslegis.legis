@@ -30,6 +30,12 @@ export function openAiKey() {
   return process.env.OPENAI_API_KEY || null;
 }
 
+/** Chaves dos outros fornecedores de IA (alternativa ao painel). */
+export function aiEnvKey(name: "ANTHROPIC_API_KEY" | "GEMINI_API_KEY" | "OPENROUTER_API_KEY" | "AI_COMPATIBLE_API_KEY") {
+  if (name === "GEMINI_API_KEY") return process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || null;
+  return process.env[name] || null;
+}
+
 export type MpEnvironment = "test" | "prod";
 
 export function mpEnvironment(): MpEnvironment {

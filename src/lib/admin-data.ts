@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { serviceRoleKey, supabasePublicConfig } from "@/lib/env";
 import { secretStatuses } from "@/lib/secrets";
-import { mergeSettings, type Settings } from "@/lib/settings";
+import { AI_PROVIDER_INFO, mergeSettings, type Settings } from "@/lib/settings";
 import type { CheckInfo } from "@/components/admin/kit";
 
 export async function loadSettingsFor(supabase: SupabaseClient): Promise<Settings> {
@@ -21,11 +21,13 @@ export async function loadLastChecks(supabase: SupabaseClient): Promise<Record<s
 export const statusLabel = (c: CheckInfo | undefined, defined: boolean) => (c ? (c.ok ? "Conectada" : "Falhou no último teste") : defined ? "Credencial definida · não testada" : "Não configurada");
 
 /** Quais credenciais existem (painel ou ambiente). Nunca devolve valores. */
-export async function loadSecretsPresent() {
+export async function loadSecretsPresent(settings?: Settings) {
   const st = await secretStatuses();
+  const aiSecret = AI_PROVIDER_INFO[settings?.ai_model.provider ?? "openai"].secret as keyof typeof st;
   const has = (n: keyof typeof st) => st[n].source !== null;
   return {
     openai: has("OPENAI_API_KEY"),
+    ai: has(aiSecret),
     mpTest: has("MP_ACCESS_TOKEN_TEST"),
     mpProd: has("MP_ACCESS_TOKEN_PROD"),
     mpWebhook: has("MP_WEBHOOK_SECRET"),

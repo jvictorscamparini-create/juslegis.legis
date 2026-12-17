@@ -2,16 +2,17 @@ import { ReadOnlyField, SecretEditor, SecretRows, Section, TestButton, TestCard,
 import { loadLastChecks, loadSettingsFor, loadSecretsPresent, statusLabel } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/auth";
 import { isBillingEnabled, mpEnvironment } from "@/lib/env";
+import { AI_PROVIDER_INFO } from "@/lib/settings";
 import { canStoreSecrets, secretStatuses, storageProblems } from "@/lib/secrets";
 import LegalForm from "./LegalForm";
 
-const TABS: [string, string][] = [["", "Visão geral"], ["openai", "OpenAI"], ["mp", "Mercado Pago"], ["mcp", "Mercado Pago MCP"], ["sb", "Supabase"], ["jur", "APIs jurídicas"]];
+const TABS: [string, string][] = [["", "Visão geral"], ["openai", "Modelos de IA"], ["mp", "Mercado Pago"], ["mcp", "Mercado Pago MCP"], ["sb", "Supabase"], ["jur", "APIs jurídicas"]];
 
 export default async function ApisPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab = "" } = await searchParams;
   const { supabase } = await requireAdmin();
-  const sp = await loadSecretsPresent();
   const [checks, s] = await Promise.all([loadLastChecks(supabase), loadSettingsFor(supabase)]);
+  const sp = await loadSecretsPresent(s);
   const b = isBillingEnabled();
   const st = await secretStatuses();
   const canStore = canStoreSecrets();
@@ -28,27 +29,37 @@ export default async function ApisPage({ searchParams }: { searchParams: Promise
       {tab === "" && (
         <Section>
           <div className="grid-auto" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))" }}>
-            <TestCard service="openai" name="OpenAI" desc="Modelos de linguagem do assistente e das minutas." status={statusLabel(checks.openai, sp.openai)} initial={checks.openai ?? null} configureHref="/admin/apis?tab=openai" />
+            <TestCard service="openai" name={`IA · ${AI_PROVIDER_INFO[s.ai_model.provider].label}`} desc="Modelo de linguagem do assistente e das minutas. Fornecedor escolhido em Modelos de IA." status={statusLabel(checks.openai, sp.ai)} initial={checks.openai ?? null} configureHref="/admin/apis?tab=openai" />
             <TestCard service="mp_test" name="Mercado Pago (teste)" desc="Conta recebedora PJ em sandbox." status={statusLabel(checks.mp_test, sp.mpTest)} initial={checks.mp_test ?? null} configureHref="/admin/apis?tab=mp" />
             <TestCard service="mp_prod" name="Mercado Pago (produção)" desc="Credenciais reais. Teste apenas verifica a conta; não cobra." status={statusLabel(checks.mp_prod, sp.mpProd)} initial={checks.mp_prod ?? null} configureHref="/admin/apis?tab=mp" />
             <TestCard service="mcp" name="Mercado Pago MCP" desc="Ferramentas de desenvolvimento, separadas da API de pagamentos." status="Não conectado" initial={null} noTest configureHref="/admin/apis?tab=mcp" />
             <TestCard service="supabase" name="Supabase" desc="Autenticação, banco PostgreSQL e arquivos privados." status={statusLabel(checks.supabase, sp.serviceRole)} initial={checks.supabase ?? null} configureHref="/admin/apis?tab=sb" />
-            <TestCard service="legal" name="Fontes jurídicas oficiais" desc="Pesquisa via OpenAI, restrita a domínios oficiais de legislação e tribunais." status={statusLabel(checks.legal, sp.legal)} initial={checks.legal ?? null} configureHref="/admin/apis?tab=jur" />
+            <TestCard service="legal" name="Fontes jurídicas oficiais" desc="Pesquisa com a ferramenta web da OpenAI, restrita a domínios oficiais de legislação e tribunais." status={statusLabel(checks.legal, sp.legal)} initial={checks.legal ?? null} configureHref="/admin/apis?tab=jur" />
           </div>
         </Section>
       )}
 
       {tab === "openai" && (
         <>
-          <Section title="Configuração operacional" desc="Modelo, limites e custos são editados em Modelos de IA.">
+          <Section title="Configuração operacional" desc="Fornecedor, modelo, limites e custos são editados em Modelos de IA. Aqui ficam só as chaves.">
             <div className="grid-auto">
-              <ReadOnlyField label="Provedor" value="OpenAI (único fornecedor inicial)" />
+              <ReadOnlyField label="Fornecedor ativo" value={AI_PROVIDER_INFO[s.ai_model.provider].label} />
               <ReadOnlyField label="Modelo ativo" value={s.ai_model.model || "Nenhum modelo selecionado"} />
               <ReadOnlyField label="Limite de custo mensal" value={s.ai_limits.cost_month_brl != null ? `R$ ${s.ai_limits.cost_month_brl}` : "Não definido"} />
             </div>
-            <TestButton service="openai" initial={checks.openai ?? null} />
+            <TestButton service="openai" label="Testar fornecedor e modelo" initial={checks.openai ?? null} />
           </Section>
-          <SecretEditor canStore={canStore} missing={missing} rows={[{ label: "Chave da API OpenAI", kind: "Secreta", ...st.OPENAI_API_KEY }]} />
+          <SecretEditor
+            canStore={canStore}
+            missing={missing}
+            rows={[
+              { label: "Chave da OpenAI", kind: "Secreta", hint: "Também usada na pesquisa em fontes oficiais.", ...st.OPENAI_API_KEY },
+              { label: "Chave da Anthropic (Claude)", kind: "Secreta", ...st.ANTHROPIC_API_KEY },
+              { label: "Chave do Google (Gemini)", kind: "Secreta", ...st.GEMINI_API_KEY },
+              { label: "Chave do OpenRouter", kind: "Secreta", ...st.OPENROUTER_API_KEY },
+              { label: "Chave do fornecedor compatível", kind: "Secreta", hint: "Para Groq, DeepSeek, Mistral ou servidor próprio. O endereço da API vai em Modelos de IA.", ...st.AI_COMPATIBLE_API_KEY },
+            ]}
+          />
         </>
       )}
 

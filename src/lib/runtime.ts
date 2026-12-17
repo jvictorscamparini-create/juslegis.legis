@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeAccess, EMPTY_USAGE, type Access, type Usage } from "@/lib/access";
-import { getOpenAiKey } from "@/lib/secrets";
+import { getAiKey } from "@/lib/secrets";
 import { DEFAULT_SETTINGS, mergeSettings, type PublicSettings, type Settings } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -95,11 +95,11 @@ export async function recordUsage(event: {
   await admin.from("usage_events").insert(event);
 }
 
-/** IA pronta = chave da OpenAI no servidor + modelo autorizado pelo admin. Não expõe nenhum valor. */
+/** IA pronta = chave do fornecedor escolhido no servidor + modelo autorizado pelo admin. Não expõe nenhum valor. */
 export async function isAiReady(): Promise<boolean> {
-  if (!(await getOpenAiKey())) return false;
   const settings = await loadAllSettings();
-  return !!settings?.ai_model.model;
+  if (!settings?.ai_model.model) return false;
+  return !!(await getAiKey(settings.ai_model.provider));
 }
 
 export async function activePrompt(): Promise<string | null> {
