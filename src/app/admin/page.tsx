@@ -2,13 +2,13 @@ import Link from "next/link";
 import { Section } from "@/components/admin/kit";
 import { loadLastChecks, loadSettingsFor, loadSecretsPresent, statusLabel } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/auth";
+import { AI_PROVIDER_INFO } from "@/lib/settings";
 import { AdminCharts } from "./AdminCharts";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export default async function AdminDashboard() {
   const { supabase } = await requireAdmin();
-  const sp = await loadSecretsPresent();
   const [checks, settings, users, subs, usage, audit, profilesList] = await Promise.all([
     loadLastChecks(supabase),
     loadSettingsFor(supabase),
@@ -18,6 +18,7 @@ export default async function AdminDashboard() {
     supabase.from("admin_audit_log").select("action,target,created_at").order("created_at", { ascending: false }).limit(8),
     supabase.from("profiles").select("created_at"),
   ]);
+  const sp = await loadSecretsPresent(settings);
 
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
   const usageEvents = usage.data ?? [];
@@ -66,7 +67,7 @@ export default async function AdminDashboard() {
     ["Custo estimado de IA", "—", "Cálculo de custo ainda não implementado"],
   ];
   const integ: [string, string][] = [
-    ["OpenAI", statusLabel(checks.openai, sp.openai)],
+    [`IA (${AI_PROVIDER_INFO[settings.ai_model.provider].label})`, statusLabel(checks.openai, sp.ai)],
     ["Mercado Pago (teste)", statusLabel(checks.mp_test, sp.mpTest)],
     ["Mercado Pago (produção)", statusLabel(checks.mp_prod, sp.mpProd)],
     ["Supabase", statusLabel(checks.supabase, sp.serviceRole)],

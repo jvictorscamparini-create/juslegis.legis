@@ -1,7 +1,8 @@
 import "server-only";
 import type { MpEnvironment } from "@/lib/env";
-import { getMpWebhookSecret, getOpenAiKey } from "@/lib/secrets";
-import { generate } from "@/lib/ai";
+import { getAiKey, getMpWebhookSecret, getOpenAiKey } from "@/lib/secrets";
+import { compatibleBaseUrl, generate } from "@/lib/ai";
+import { AI_PROVIDER_INFO, DEFAULT_SETTINGS, researchModel, type Settings } from "@/lib/settings";
 import { mpRequest } from "@/lib/mercadopago";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchOfficialLegalSources } from "@/lib/legal-research";
@@ -42,17 +43,27 @@ export async function testOpenAI(configuredModel: string, fetchImpl: typeof fetc
   }
 }
 
-export async function testOpenAIResponses(configuredModel: string, fetchImpl: typeof fetch = fetch): Promise<CheckResult> {
-  if (!(await getOpenAiKey())) return { ok: false, detail: "Chave da OpenAI não definida." };
-  if (!configuredModel) return { ok: false, detail: "Selecione um modelo para testar a Responses API." };
+/** Teste real do fornecedor de IA escolhido: pede uma resposta curta ao modelo configurado. */
+export async function testAi(config: Settings["ai_model"], fetchImpl: typeof fetch = fetch): Promise<CheckResult> {
+  const label = AI_PROVIDER_INFO[config.provider].label;
+  if (!(await getAiKey(config.provider))) return { ok: false, detail: `Chave de ${label} não definida (informe em Integrações e APIs).` };
+  if (!config.model) return { ok: false, detail: "Escolha um modelo em Modelos de IA para testar." };
+  if (config.provider === "compatible" && !compatibleBaseUrl(config.base_url)) {
+    return { ok: false, detail: "Informe o endereço da API (https://...) do fornecedor compatível." };
+  }
   const result = await generate({
-    config: { provider: "openai", model: configuredModel, temperature: 0, max_output_tokens: 8 },
+    config: { ...config, temperature: 0, max_output_tokens: 16 },
     input: [{ role: "user", content: [{ type: "input_text", text: "Responda apenas: OK." }] }],
     fetchImpl,
   });
   return result.ok
-    ? { ok: true, detail: `Responses API respondeu usando o modelo "${result.model}".` }
+    ? { ok: true, detail: `${label} respondeu usando o modelo "${result.model}".` }
     : { ok: false, detail: result.message };
+}
+
+/** Compatibilidade com o teste antigo, só OpenAI. */
+export async function testOpenAIResponses(configuredModel: string, fetchImpl: typeof fetch = fetch): Promise<CheckResult> {
+  return testAi({ ...DEFAULT_SETTINGS.ai_model, provider: "openai", model: configuredModel }, fetchImpl);
 }
 
 export async function testMercadoPago(env: MpEnvironment, fetchImpl: typeof fetch = fetch): Promise<CheckResult> {
@@ -81,9 +92,10 @@ export async function testSupabase(): Promise<CheckResult> {
   return { ok: true, detail: "Banco, Auth e armazenamento privado respondendo." };
 }
 
-export async function testLegal(configuredModel: string): Promise<CheckResult> {
-  if (!(await getOpenAiKey())) return { ok: false, detail: "Chave da OpenAI não definida." };
-  if (!configuredModel) return { ok: false, detail: "Selecione um modelo OpenAI antes de testar a pesquisa oficial." };
+export async function testLegal(config: Settings["ai_model"]): Promise<CheckResult> {
+  const configuredModel = researchModel(config);
+  if (!(await getOpenAiKey())) return { ok: false, detail: "A pesquisa em fontes oficiais usa a OpenAI: informe a chave da OpenAI." };
+  if (!configuredModel) return { ok: false, detail: "Informe o modelo OpenAI da pesquisa oficial em Modelos de IA." };
   const result = await searchOfficialLegalSources({
     model: configuredModel,
     topic: "Lei nº 8.078 de 1990 Código de Defesa do Consumidor",
@@ -102,10 +114,10 @@ export async function testLegal(configuredModel: string): Promise<CheckResult> {
   return { ok: true, detail: `${result.sources.length} fonte(s) oficial(is) encontradas e com URL respondendo.` };
 }
 
-export async function runCheck(service: Service, configuredModel: string): Promise<CheckResult> {
+export async function runCheck(service: Service, config: Settings["ai_model"]): Promise<CheckResult> {
   switch (service) {
     case "openai":
-      return testOpenAIResponses(configuredModel);
+      return testAi(config);
     case "mp_test":
       return testMercadoPago("test");
     case "mp_prod":
@@ -113,6 +125,6 @@ export async function runCheck(service: Service, configuredModel: string): Promi
     case "supabase":
       return testSupabase();
     case "legal":
-      return testLegal(configuredModel);
+      return testLegal(config);
   }
 }

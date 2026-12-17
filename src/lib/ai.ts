@@ -1,8 +1,10 @@
 import "server-only";
-import { getOpenAiKey } from "@/lib/secrets";
-import type { Settings } from "@/lib/settings";
+import { getAiKey } from "@/lib/secrets";
+import { AI_PROVIDER_INFO, type AiProvider, type Settings } from "@/lib/settings";
 
-// Integração com a OpenAI pela Responses API. A chave nunca sai do servidor.
+// Integração com os fornecedores de IA escolhidos no painel: OpenAI (Responses API), Anthropic (Messages API),
+// Google Gemini (generateContent) e qualquer serviço compatível com a Chat Completions da OpenAI
+// (OpenRouter, Groq, DeepSeek, Mistral, servidor próprio). A chave nunca sai do servidor.
 
 export type AiInputPart =
   | { type: "input_text"; text: string }
@@ -24,19 +26,21 @@ export const DEFAULT_INSTRUCTIONS =
   "certeza de uma fonte, diga isso claramente e indique que a referência precisa ser verificada. " +
   "Todo conteúdo é uma sugestão e deve ser revisado pelo advogado responsável.";
 
-const ERROR_MESSAGES: Record<AiErrorCode, string> = {
-  not_configured:
-    "A API de IA ainda não está conectada. Nenhuma resposta foi gerada. A configuração é feita pelo administrador da plataforma.",
-  no_model: "Nenhum modelo de IA foi autorizado pelo administrador. Nenhuma resposta foi gerada.",
-  auth: "A credencial da OpenAI foi recusada. Nenhuma resposta foi gerada.",
-  model: "O modelo configurado não está disponível para esta credencial. Nenhuma resposta foi gerada.",
-  quota: "Limite de uso da OpenAI atingido. Tente novamente mais tarde.",
-  upstream: "A OpenAI retornou um erro. Nenhuma resposta foi gerada.",
-  network: "Não foi possível contatar a OpenAI. Nenhuma resposta foi gerada.",
-};
+function errorMessages(provider: string): Record<AiErrorCode, string> {
+  return {
+    not_configured:
+      "A API de IA ainda não está conectada. Nenhuma resposta foi gerada. A configuração é feita pelo administrador da plataforma.",
+    no_model: "Nenhum modelo de IA foi autorizado pelo administrador. Nenhuma resposta foi gerada.",
+    auth: `A credencial do fornecedor de IA (${provider}) foi recusada. Nenhuma resposta foi gerada.`,
+    model: "O modelo configurado não está disponível para esta credencial. Nenhuma resposta foi gerada.",
+    quota: `Limite de uso do fornecedor de IA (${provider}) atingido. Tente novamente mais tarde.`,
+    upstream: `O fornecedor de IA (${provider}) retornou um erro. Nenhuma resposta foi gerada.`,
+    network: `Não foi possível contatar o fornecedor de IA (${provider}). Nenhuma resposta foi gerada.`,
+  };
+}
 
-export function aiError(code: AiErrorCode): AiResult {
-  return { ok: false, code, message: ERROR_MESSAGES[code] };
+export function aiError(code: AiErrorCode, provider: AiProvider = "openai"): AiResult {
+  return { ok: false, code, message: errorMessages(AI_PROVIDER_INFO[provider].label)[code] };
 }
 
 type ResponsesApiOutput = {
@@ -56,51 +60,182 @@ export function extractOutputText(data: ResponsesApiOutput) {
     .trim();
 }
 
-export async function generate(opts: {
+type GenOpts = {
   config: Settings["ai_model"];
   instructions?: string;
   input: AiMessage[];
   fetchImpl?: typeof fetch;
-}): Promise<AiResult> {
-  const key = await getOpenAiKey();
-  if (!key) return aiError("not_configured");
-  if (!opts.config.model) return aiError("no_model");
+};
 
+type ProviderCall = { url: string; headers: Record<string, string>; body: Record<string, unknown>; parse: (data: unknown) => { text: string; model?: string; inputTokens: number; outputTokens: number } };
+
+const OPENROUTER_URL = "https://openrouter.ai/api/v1";
+
+/** Endereço base da API compatível; aceita só https (ou http em localhost) e remove a barra final. */
+export function compatibleBaseUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+    if (u.protocol !== "https:" && !(local && u.protocol === "http:")) return null;
+    return u.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+function pdfBase64(fileData: string) {
+  return fileData.replace(/^data:[^;]+;base64,/, "");
+}
+
+function openAiResponsesCall(key: string, o: GenOpts): ProviderCall {
   const body: Record<string, unknown> = {
-    model: opts.config.model,
-    instructions: opts.instructions || DEFAULT_INSTRUCTIONS,
-    input: opts.input,
-    temperature: opts.config.temperature,
+    model: o.config.model,
+    instructions: o.instructions || DEFAULT_INSTRUCTIONS,
+    input: o.input,
+    temperature: o.config.temperature,
     store: false,
   };
-  if (opts.config.max_output_tokens) body.max_output_tokens = opts.config.max_output_tokens;
+  if (o.config.max_output_tokens) body.max_output_tokens = o.config.max_output_tokens;
+  return {
+    url: "https://api.openai.com/v1/responses",
+    headers: { Authorization: `Bearer ${key}` },
+    body,
+    parse: (raw) => {
+      const data = raw as ResponsesApiOutput;
+      return { text: extractOutputText(data), model: data.model, inputTokens: data.usage?.input_tokens ?? 0, outputTokens: data.usage?.output_tokens ?? 0 };
+    },
+  };
+}
+
+function chatCompletionsCall(key: string, baseUrl: string, o: GenOpts, extraHeaders: Record<string, string> = {}): ProviderCall {
+  const messages: unknown[] = [{ role: "system", content: o.instructions || DEFAULT_INSTRUCTIONS }];
+  for (const m of o.input) {
+    if (m.role === "assistant") messages.push({ role: "assistant", content: m.content });
+    else
+      messages.push({
+        role: "user",
+        content: m.content.map((p) =>
+          p.type === "input_text" ? { type: "text", text: p.text } : { type: "file", file: { filename: p.filename, file_data: p.file_data } },
+        ),
+      });
+  }
+  const body: Record<string, unknown> = { model: o.config.model, messages, temperature: o.config.temperature };
+  if (o.config.max_output_tokens) body.max_tokens = o.config.max_output_tokens;
+  return {
+    url: `${baseUrl}/chat/completions`,
+    headers: { Authorization: `Bearer ${key}`, ...extraHeaders },
+    body,
+    parse: (raw) => {
+      const data = raw as { model?: string; choices?: { message?: { content?: string | { type: string; text?: string }[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+      const c = data.choices?.[0]?.message?.content;
+      const text = typeof c === "string" ? c : (c ?? []).map((x) => x.text ?? "").join("\n");
+      return { text: text.trim(), model: data.model, inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0 };
+    },
+  };
+}
+
+function anthropicCall(key: string, o: GenOpts): ProviderCall {
+  const messages = o.input.map((m) =>
+    m.role === "assistant"
+      ? { role: "assistant", content: m.content }
+      : {
+          role: "user",
+          content: m.content.map((p) =>
+            p.type === "input_text"
+              ? { type: "text", text: p.text }
+              : { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdfBase64(p.file_data) }, title: p.filename },
+          ),
+        },
+  );
+  return {
+    url: "https://api.anthropic.com/v1/messages",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: {
+      model: o.config.model,
+      system: o.instructions || DEFAULT_INSTRUCTIONS,
+      messages,
+      temperature: o.config.temperature,
+      max_tokens: o.config.max_output_tokens ?? 4096,
+    },
+    parse: (raw) => {
+      const data = raw as { model?: string; content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+      const text = (data.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
+      return { text: text.trim(), model: data.model, inputTokens: data.usage?.input_tokens ?? 0, outputTokens: data.usage?.output_tokens ?? 0 };
+    },
+  };
+}
+
+function geminiCall(key: string, o: GenOpts): ProviderCall {
+  const contents = o.input.map((m) =>
+    m.role === "assistant"
+      ? { role: "model", parts: [{ text: m.content }] }
+      : {
+          role: "user",
+          parts: m.content.map((p) =>
+            p.type === "input_text" ? { text: p.text } : { inline_data: { mime_type: "application/pdf", data: pdfBase64(p.file_data) } },
+          ),
+        },
+  );
+  const generationConfig: Record<string, unknown> = { temperature: o.config.temperature };
+  if (o.config.max_output_tokens) generationConfig.maxOutputTokens = o.config.max_output_tokens;
+  return {
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(o.config.model)}:generateContent`,
+    headers: { "x-goog-api-key": key },
+    body: { systemInstruction: { parts: [{ text: o.instructions || DEFAULT_INSTRUCTIONS }] }, contents, generationConfig },
+    parse: (raw) => {
+      const data = raw as { modelVersion?: string; candidates?: { content?: { parts?: { text?: string }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+      const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("\n");
+      return { text: text.trim(), model: data.modelVersion, inputTokens: data.usageMetadata?.promptTokenCount ?? 0, outputTokens: data.usageMetadata?.candidatesTokenCount ?? 0 };
+    },
+  };
+}
+
+function buildCall(key: string, o: GenOpts): ProviderCall | null {
+  switch (o.config.provider) {
+    case "openai":
+      return openAiResponsesCall(key, o);
+    case "anthropic":
+      return anthropicCall(key, o);
+    case "google":
+      return geminiCall(key, o);
+    case "openrouter":
+      return chatCompletionsCall(key, OPENROUTER_URL, o, { "X-Title": "JusLegis" });
+    case "compatible": {
+      const base = compatibleBaseUrl(o.config.base_url);
+      return base ? chatCompletionsCall(key, base, o) : null;
+    }
+  }
+}
+
+export async function generate(opts: GenOpts): Promise<AiResult> {
+  const provider = opts.config.provider;
+  const key = await getAiKey(provider);
+  if (!key) return aiError("not_configured", provider);
+  if (!opts.config.model) return aiError("no_model", provider);
+  const call = buildCall(key, opts);
+  if (!call) return aiError("not_configured", provider);
 
   let res: Response;
   try {
-    res = await (opts.fetchImpl ?? fetch)("https://api.openai.com/v1/responses", {
+    res = await (opts.fetchImpl ?? fetch)(call.url, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      headers: { ...call.headers, "Content-Type": "application/json" },
+      body: JSON.stringify(call.body),
       signal: AbortSignal.timeout(120_000),
     });
   } catch {
-    return aiError("network");
+    return aiError("network", provider);
   }
 
-  const data = (await res.json().catch(() => ({}))) as ResponsesApiOutput;
+  const data = (await res.json().catch(() => ({}))) as { error?: { code?: string; status?: string; type?: string } | null };
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) return aiError("auth");
-    if (res.status === 404 || data.error?.code === "model_not_found") return aiError("model");
-    if (res.status === 429) return aiError("quota");
-    return aiError("upstream");
+    if (res.status === 401 || res.status === 403) return aiError("auth", provider);
+    if (res.status === 404 || data.error?.code === "model_not_found" || data.error?.type === "not_found_error") return aiError("model", provider);
+    if (res.status === 429) return aiError("quota", provider);
+    if (res.status === 400 && provider === "google" && data.error?.status === "INVALID_ARGUMENT" && /API key/i.test(JSON.stringify(data))) return aiError("auth", provider);
+    return aiError("upstream", provider);
   }
-  const text = extractOutputText(data);
-  if (!text) return aiError("upstream");
-  return {
-    ok: true,
-    text,
-    model: data.model ?? opts.config.model,
-    inputTokens: data.usage?.input_tokens ?? 0,
-    outputTokens: data.usage?.output_tokens ?? 0,
-  };
+  const out = call.parse(data);
+  if (!out.text) return aiError("upstream", provider);
+  return { ok: true, text: out.text, model: out.model ?? opts.config.model, inputTokens: out.inputTokens, outputTokens: out.outputTokens };
 }

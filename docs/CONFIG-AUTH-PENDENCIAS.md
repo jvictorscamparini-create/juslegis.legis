@@ -47,6 +47,7 @@ Enquanto estiver desligado, o botão "Continuar com Google" explica isso e indic
 | `BILLING_ENABLED` | todos | manter `false` |
 | `MERCADO_PAGO_ENVIRONMENT` | todos | manter `sandbox` |
 | `APP_SECRETS_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `DATAJUD_API_URL`, `DATAJUD_API_KEY`, `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` | servidor | integrações; o painel Admin informa o que falta |
+| `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `AI_COMPATIBLE_API_KEY` | servidor | chaves dos outros fornecedores de IA (alternativa ao painel Admin > APIs > Modelos de IA). O fornecedor e o modelo são escolhidos em Admin > Modelos de IA |
 | `DEV_ALLOWED_ORIGINS` | só `next dev` | hosts extras da prévia (ex.: novo host do AI Studio), separados por vírgula |
 
 ## 5. AI Studio

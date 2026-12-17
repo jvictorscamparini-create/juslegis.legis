@@ -1,13 +1,15 @@
 import "server-only";
-import { mpAccessToken as envMpToken, mpWebhookSecret as envMpWebhook, openAiKey as envOpenAiKey, secretStorageMissing, type MpEnvironment } from "@/lib/env";
+import { mpAccessToken as envMpToken, mpWebhookSecret as envMpWebhook, openAiKey as envOpenAiKey, aiEnvKey, secretStorageMissing, type MpEnvironment } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { AI_PROVIDER_INFO, type AiProvider } from "@/lib/settings";
 import { decryptSecret, encryptSecret, parseMasterKey } from "@/lib/secret-crypto";
 
 // Credenciais de integrações. Ordem de leitura: valor salvo no painel do Administrador Geral
 // (cifrado em public.integration_secrets) e, se não houver, a variável de ambiente.
 // Os valores nunca são devolvidos ao navegador: o painel só recebe "definida" e os 4 últimos caracteres.
 
-export const SECRET_NAMES = ["OPENAI_API_KEY", "MP_ACCESS_TOKEN_TEST", "MP_ACCESS_TOKEN_PROD", "MP_WEBHOOK_SECRET"] as const;
+export const AI_SECRET_NAMES = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "AI_COMPATIBLE_API_KEY"] as const;
+export const SECRET_NAMES = [...AI_SECRET_NAMES, "MP_ACCESS_TOKEN_TEST", "MP_ACCESS_TOKEN_PROD", "MP_WEBHOOK_SECRET"] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 
 export function isSecretName(v: string): v is SecretName {
@@ -54,6 +56,13 @@ export async function getOpenAiKey() {
   return (await fromPanel("OPENAI_API_KEY")) ?? envOpenAiKey();
 }
 
+/** Chave do fornecedor de IA escolhido no painel (painel primeiro, depois variável de ambiente). */
+export async function getAiKey(provider: AiProvider): Promise<string | null> {
+  const name = AI_PROVIDER_INFO[provider].secret as (typeof AI_SECRET_NAMES)[number];
+  if (name === "OPENAI_API_KEY") return getOpenAiKey();
+  return (await fromPanel(name)) ?? aiEnvKey(name);
+}
+
 export async function getMpAccessToken(env: MpEnvironment) {
   return (await fromPanel(env === "prod" ? "MP_ACCESS_TOKEN_PROD" : "MP_ACCESS_TOKEN_TEST")) ?? envMpToken(env);
 }
@@ -71,6 +80,10 @@ export async function secretStatuses(): Promise<Record<SecretName, SecretStatus>
   const stored = new Map(rows.map((r) => [r.name as string, r.last4 as string]));
   const envHas: Record<SecretName, boolean> = {
     OPENAI_API_KEY: !!envOpenAiKey(),
+    ANTHROPIC_API_KEY: !!aiEnvKey("ANTHROPIC_API_KEY"),
+    GEMINI_API_KEY: !!aiEnvKey("GEMINI_API_KEY"),
+    OPENROUTER_API_KEY: !!aiEnvKey("OPENROUTER_API_KEY"),
+    AI_COMPATIBLE_API_KEY: !!aiEnvKey("AI_COMPATIBLE_API_KEY"),
     MP_ACCESS_TOKEN_TEST: !!envMpToken("test"),
     MP_ACCESS_TOKEN_PROD: !!envMpToken("prod"),
     MP_WEBHOOK_SECRET: !!envMpWebhook(),
