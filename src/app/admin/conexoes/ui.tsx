@@ -107,10 +107,10 @@ export function AiQuickCard({ info, canStore, check }: { info: AiCardInfo; canSt
 
 /* ---------------- Servidores MCP, APIs e fontes jurídicas ---------------- */
 
-const KIND_TEXT: Record<ConnectionKind, { item: string; address: string; addressHint: string; keyLabel: string; keyOptional: boolean }> = {
-  mcp: { item: "servidor MCP", address: "Endereço do servidor", addressHint: "https://… (o endereço que o fornecedor do MCP informa)", keyLabel: "Chave ou token", keyOptional: true },
-  api: { item: "API", address: "Endereço da API", addressHint: "https://…", keyLabel: "Chave da API", keyOptional: true },
-  legal: { item: "fonte jurídica", address: "Site oficial", addressHint: "ex.: tjgo.jus.br (domínios .jus.br, .gov.br, .leg.br, .mp.br ou .def.br)", keyLabel: "", keyOptional: true },
+const KIND_TEXT: Record<ConnectionKind, { item: string; none: string; another: string; address: string; addressHint: string; keyLabel: string; keyOptional: boolean }> = {
+  mcp: { item: "servidor MCP", none: "Nenhum servidor MCP cadastrado ainda.", another: "+ Adicionar outro servidor MCP", address: "Endereço do servidor", addressHint: "https://… (o endereço que o fornecedor do MCP informa)", keyLabel: "Chave ou token", keyOptional: true },
+  api: { item: "API", none: "Nenhuma API cadastrada ainda.", another: "+ Adicionar outra API", address: "Endereço da API", addressHint: "https://…", keyLabel: "Chave da API", keyOptional: true },
+  legal: { item: "fonte jurídica", none: "Nenhuma fonte jurídica cadastrada ainda.", another: "+ Adicionar outra fonte jurídica", address: "Site oficial", addressHint: "ex.: tjgo.jus.br (domínios .jus.br, .gov.br, .leg.br, .mp.br ou .def.br)", keyLabel: "", keyOptional: true },
 };
 
 type FormValue = { name: string; url: string; secret: string; category: LegalCategory; header: string; prefix: string; notes: string };
@@ -329,7 +329,7 @@ export function ConnectionsPanel({ kind, title, desc, connections, presets, canS
         <div>
           {connections.map((c) => <ConnectionRow key={c.id} c={c} onChanged={(msg) => { say(msg); router.refresh(); }} />)}
         </div>
-        {!connections.length && <div className="empty">Nenhum {t.item} cadastrado ainda.</div>}
+        {!connections.length && <div className="empty">{t.none}</div>}
         {adding ? (
           <ConnectionForm
             kind={kind}
@@ -338,7 +338,7 @@ export function ConnectionsPanel({ kind, title, desc, connections, presets, canS
             onDone={done}
           />
         ) : (
-          <div><button className="btn btn-outline" style={small} onClick={() => setAdding(true)}>+ Adicionar outro {t.item}</button></div>
+          <div><button className="btn btn-outline" style={small} onClick={() => setAdding(true)}>{t.another}</button></div>
         )}
       </Section>
     </>
