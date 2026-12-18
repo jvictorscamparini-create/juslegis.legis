@@ -94,7 +94,7 @@ export default async function MercadoPagoPage({ searchParams }: { searchParams: 
     );
   } else {
     body = (
-      <Section title="Ambientes" desc="Inicie em teste; produção só após validar o fluxo completo. O ambiente ativo é definido por MP_ENVIRONMENT na Vercel." tag={mpEnvironment() === "prod" ? "PRODUÇÃO" : "TESTE"}>
+      <Section title="Ambientes" desc="Inicie em teste; produção só após validar o fluxo completo. O ambiente ativo é definido por MP_ENVIRONMENT no servidor." tag={mpEnvironment() === "prod" ? "PRODUÇÃO" : "TESTE"}>
         <div className="grid-auto" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))" }}>
           <TestCard service="mp_test" name="Teste" desc="Credenciais de sandbox." status={statusLabel(checks.mp_test, sp.mpTest)} initial={checks.mp_test ?? null} />
           <TestCard service="mp_prod" name="Produção" desc="Credenciais reais. O teste só consulta a conta; nada é cobrado." status={statusLabel(checks.mp_prod, sp.mpProd)} initial={checks.mp_prod ?? null} />

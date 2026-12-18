@@ -184,7 +184,7 @@ export function TestCard(props: { service: string; name: string; desc: string; s
 
 export function SecretRows({ rows }: { rows: { name: string; kind: string; defined: boolean }[] }) {
   return (
-    <Section title="Credenciais" desc="Definidas nas variáveis secretas da Vercel. Esta tela mostra apenas se existem — nunca exibe nem grava valores." tag="Somente backend">
+    <Section title="Credenciais" desc="Definidas nas variáveis secretas do servidor (Cloudflare ou Vercel). Esta tela mostra apenas se existem — nunca exibe nem grava valores." tag="Somente backend">
       <div>
         {rows.map((r) => (
           <div key={r.name} className="row" style={{ fontSize: 13 }}>
@@ -268,7 +268,7 @@ export function SecretEditor({ rows, canStore, missing = [] }: { rows: SecretRow
     <Section title="Credenciais" desc="Informe aqui as chaves das integrações. Elas são cifradas no servidor, nunca são exibidas depois de salvas e cada alteração fica no log administrativo." tag="Somente Administrador Geral">
       {!canStore && (
         <div className="alert-err" style={{ fontSize: 12.5 }}>
-          Ainda não é possível salvar chaves por esta tela. Falta no servidor: {missing.length ? missing.join("; ") : "APP_SECRETS_KEY"}. Defina como variável secreta na Vercel e reimplante. Enquanto isso, valem as variáveis de ambiente.
+          Ainda não é possível salvar chaves por esta tela. Falta no servidor: {missing.length ? missing.join("; ") : "APP_SECRETS_KEY"}. Defina como segredo no servidor (Cloudflare ou Vercel) e publique de novo. Enquanto isso, valem as variáveis de ambiente.
         </div>
       )}
       <div>
@@ -283,14 +283,14 @@ export function SecretEditor({ rows, canStore, missing = [] }: { rows: SecretRow
                 type="password"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder={r.source === "painel" ? `Salva no painel · termina em ${r.last4}` : r.source === "ambiente" ? "Definida na Vercel · cole aqui para substituir" : "Cole a chave aqui"}
+                placeholder={r.source === "painel" ? `Salva no painel · termina em ${r.last4}` : r.source === "ambiente" ? "Definida no servidor · cole aqui para substituir" : "Cole a chave aqui"}
                 value={values[r.name] ?? ""}
                 disabled={!canStore || busy === r.name}
                 onChange={(e) => setValues((v) => ({ ...v, [r.name]: e.target.value }))}
               />
               {r.hint && <span style={{ fontSize: 11.5, color: "var(--muted)" }}>{r.hint}</span>}
             </label>
-            <span className={`tag${r.source ? " tag-ok" : ""}`}>{r.source === "painel" ? "Definida (painel)" : r.source === "ambiente" ? "Definida (Vercel)" : "Não definida"}</span>
+            <span className={`tag${r.source ? " tag-ok" : ""}`}>{r.source === "painel" ? "Definida (painel)" : r.source === "ambiente" ? "Definida (servidor)" : "Não definida"}</span>
             <button className="btn btn-dark" disabled={!canStore || busy === r.name || (values[r.name] ?? "").trim().length < 8} onClick={() => call(r.name, "PUT")} style={{ fontSize: 12.5, padding: "8px 14px", borderRadius: 9 }}>
               {busy === r.name ? "Salvando…" : "Salvar"}
             </button>

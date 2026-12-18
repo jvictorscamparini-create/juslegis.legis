@@ -22,7 +22,7 @@ export default async function ApisPage({ searchParams }: { searchParams: Promise
     <>
       <div>
         <h1 className="h-page">Integrações e APIs</h1>
-        <p className="sub">Painel exclusivo do Administrador Geral. As chaves são informadas aqui, cifradas no servidor e lidas só pelo backend; depois de salvas nunca são exibidas. Variáveis da Vercel continuam valendo como alternativa.</p>
+        <p className="sub">Painel exclusivo do Administrador Geral. As chaves são informadas aqui, cifradas no servidor e lidas só pelo backend; depois de salvas nunca são exibidas. Variáveis do servidor (Cloudflare ou Vercel) continuam valendo como alternativa.</p>
       </div>
       <Tabs base="/admin/apis" current={tab} tabs={TABS} />
 
