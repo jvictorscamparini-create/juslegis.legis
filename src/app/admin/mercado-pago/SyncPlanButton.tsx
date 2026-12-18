@@ -26,7 +26,7 @@ export default function SyncPlanButton({ enabled }: { enabled: boolean }) {
       <button className="btn btn-dark" disabled={!enabled} onClick={() => setOpen(true)} style={{ fontSize: 13, padding: "9px 16px", borderRadius: 9 }}>
         Sincronizar plano
       </button>
-      {!enabled && <span style={{ fontSize: 12.5, color: "var(--red)" }}>Bloqueado: BILLING_ENABLED não é &quot;true&quot; no servidor.</span>}
+      {!enabled && <span style={{ fontSize: 12.5, color: "var(--red)" }}>Bloqueado: cobranças desligadas (ligue em Mercado Pago &gt; Ambiente).</span>}
       {open && <ConfirmModal busy={busy} message="Isto cria ou atualiza o plano mensal no Mercado Pago no ambiente ativo. Nenhum usuário é cobrado por esta ação." onCancel={() => setOpen(false)} onConfirm={sync} />}
     </div>
   );

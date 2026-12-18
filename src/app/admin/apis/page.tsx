@@ -2,21 +2,24 @@ import { ReadOnlyField, SecretEditor, SecretRows, Section, TestButton, TestCard,
 import { loadLastChecks, loadSettingsFor, loadSecretsPresent, statusLabel } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/auth";
 import { isBillingEnabled, mpEnvironment } from "@/lib/env";
-import { AI_PROVIDER_INFO } from "@/lib/settings";
+import Link from "next/link";
+import { AI_PROVIDER_INFO, researchProvider } from "@/lib/settings";
+import { loadConnections } from "@/lib/connections-store";
 import { canStoreSecrets, secretStatuses, storageProblems } from "@/lib/secrets";
 import LegalForm from "./LegalForm";
 
-const TABS: [string, string][] = [["", "Visão geral"], ["openai", "Modelos de IA"], ["mp", "Mercado Pago"], ["mcp", "Mercado Pago MCP"], ["sb", "Supabase"], ["jur", "APIs jurídicas"]];
+const TABS: [string, string][] = [["", "Visão geral"], ["openai", "Modelos de IA"], ["mp", "Mercado Pago"], ["mcp", "Servidores MCP"], ["sb", "Supabase"], ["jur", "APIs jurídicas"]];
 
 export default async function ApisPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab = "" } = await searchParams;
   const { supabase } = await requireAdmin();
   const [checks, s] = await Promise.all([loadLastChecks(supabase), loadSettingsFor(supabase)]);
   const sp = await loadSecretsPresent(s);
-  const b = isBillingEnabled();
+  const b = isBillingEnabled(s.billing.enabled);
   const st = await secretStatuses();
   const canStore = canStoreSecrets();
   const missing = canStore ? [] : storageProblems();
+  const mcpCount = (await loadConnections()).filter((c) => c.kind === "mcp" && c.enabled).length;
 
   return (
     <>
@@ -32,9 +35,9 @@ export default async function ApisPage({ searchParams }: { searchParams: Promise
             <TestCard service="openai" name={`IA · ${AI_PROVIDER_INFO[s.ai_model.provider].label}`} desc="Modelo de linguagem do assistente e das minutas. Fornecedor escolhido em Modelos de IA." status={statusLabel(checks.openai, sp.ai)} initial={checks.openai ?? null} configureHref="/admin/apis?tab=openai" />
             <TestCard service="mp_test" name="Mercado Pago (teste)" desc="Conta recebedora PJ em sandbox." status={statusLabel(checks.mp_test, sp.mpTest)} initial={checks.mp_test ?? null} configureHref="/admin/apis?tab=mp" />
             <TestCard service="mp_prod" name="Mercado Pago (produção)" desc="Credenciais reais. Teste apenas verifica a conta; não cobra." status={statusLabel(checks.mp_prod, sp.mpProd)} initial={checks.mp_prod ?? null} configureHref="/admin/apis?tab=mp" />
-            <TestCard service="mcp" name="Mercado Pago MCP" desc="Ferramentas de desenvolvimento, separadas da API de pagamentos." status="Não conectado" initial={null} noTest configureHref="/admin/apis?tab=mcp" />
+            <TestCard service="mcp" name="Servidores MCP" desc="Ferramentas extras para a IA (Mercado Pago MCP e outros). Cadastre com nome, endereço e chave." status={mcpCount ? `${mcpCount} ativo(s)` : "Nenhum ativo"} initial={null} noTest configureHref="/admin/conexoes?tab=mcp" />
             <TestCard service="supabase" name="Supabase" desc="Autenticação, banco PostgreSQL e arquivos privados." status={statusLabel(checks.supabase, sp.serviceRole)} initial={checks.supabase ?? null} configureHref="/admin/apis?tab=sb" />
-            <TestCard service="legal" name="Fontes jurídicas oficiais" desc="Pesquisa com a ferramenta web da OpenAI, restrita a domínios oficiais de legislação e tribunais." status={statusLabel(checks.legal, sp.legal)} initial={checks.legal ?? null} configureHref="/admin/apis?tab=jur" />
+            <TestCard service="legal" name="Fontes jurídicas oficiais" desc={`Pesquisa na internet restrita a sites oficiais, feita por ${AI_PROVIDER_INFO[researchProvider(s.ai_model)].label}.`} status={statusLabel(checks.legal, sp.legal)} initial={checks.legal ?? null} configureHref="/admin/apis?tab=jur" />
           </div>
         </Section>
       )}
@@ -53,7 +56,7 @@ export default async function ApisPage({ searchParams }: { searchParams: Promise
             canStore={canStore}
             missing={missing}
             rows={[
-              { label: "Chave da OpenAI", kind: "Secreta", hint: "Também usada na pesquisa em fontes oficiais.", ...st.OPENAI_API_KEY },
+              { label: "Chave da OpenAI", kind: "Secreta", ...st.OPENAI_API_KEY },
               { label: "Chave da Anthropic (Claude)", kind: "Secreta", ...st.ANTHROPIC_API_KEY },
               { label: "Chave do Google (Gemini)", kind: "Secreta", ...st.GEMINI_API_KEY },
               { label: "Chave do OpenRouter", kind: "Secreta", ...st.OPENROUTER_API_KEY },
@@ -68,23 +71,19 @@ export default async function ApisPage({ searchParams }: { searchParams: Promise
           <Section title="Configuração operacional" desc="Todos os pagamentos vão para a única conta empresarial PJ do proprietário. Assinantes não configuram gateway.">
             <div className="grid-auto">
               <ReadOnlyField label="Ambiente ativo (MP_ENVIRONMENT)" value={mpEnvironment() === "prod" ? "Produção" : "Teste"} />
-              <ReadOnlyField label="Cobranças (BILLING_ENABLED)" value={b ? "Habilitadas" : "Desabilitadas — nenhum checkout é criado"} />
+              <ReadOnlyField label="Cobranças" value={b ? "Habilitadas" : "Desabilitadas — ligue em Mercado Pago > Ambiente"} />
               <ReadOnlyField label="Plano mensal padrão" value={s.plan.mp_plan_id ? `Sincronizado (${s.plan.mp_plan_id})` : "Não sincronizado"} />
             </div>
             <TestButton service="mp_test" label="Testar conexão (teste)" initial={checks.mp_test ?? null} />
             <TestButton service="mp_prod" label="Testar conexão (produção)" initial={checks.mp_prod ?? null} />
           </Section>
-          <SecretEditor canStore={canStore} missing={missing} rows={[{ label: "Access token (teste)", kind: "Secreta · sandbox", ...st.MP_ACCESS_TOKEN_TEST }, { label: "Access token (produção)", kind: "Secreta · produção", hint: "Só será usado quando o ambiente de produção e BILLING_ENABLED forem liberados.", ...st.MP_ACCESS_TOKEN_PROD }, { label: "Segredo de assinatura do webhook", kind: "Secreta", ...st.MP_WEBHOOK_SECRET }]} />
+          <SecretEditor canStore={canStore} missing={missing} rows={[{ label: "Access token (teste)", kind: "Secreta · sandbox", ...st.MP_ACCESS_TOKEN_TEST }, { label: "Access token (produção)", kind: "Secreta · produção", hint: "Só será usado quando o ambiente de produção e as cobranças forem liberados.", ...st.MP_ACCESS_TOKEN_PROD }, { label: "Segredo de assinatura do webhook", kind: "Secreta", ...st.MP_WEBHOOK_SECRET }]} />
         </>
       )}
 
       {tab === "mcp" && (
-        <Section title="Mercado Pago MCP" desc="Ferramentas de desenvolvimento (documentação e apoio a testes). Independente da API de pagamentos; não é usado em produção nem pelos assinantes." tag="Desenvolvimento">
-          <div className="grid-auto">
-            <ReadOnlyField label="Forma de conexão" value="OAuth oficial, autorizado no Claude Code" />
-            <ReadOnlyField label="Estado" value="Não conectado" />
-          </div>
-          <div className="empty">Nenhuma credencial é guardada aqui: a conexão por OAuth é gerenciada pelo Claude Code.</div>
+        <Section title="Servidores MCP" desc="Os servidores MCP agora são cadastrados em Conectar serviços: nome, endereço e chave, com botão de testar e opção de ativar ou desativar.">
+          <div><Link className="btn btn-dark" href="/admin/conexoes?tab=mcp" style={{ fontSize: 12.5, padding: "8px 14px", borderRadius: 9 }}>Abrir Servidores MCP</Link></div>
         </Section>
       )}
 
@@ -100,6 +99,9 @@ export default async function ApisPage({ searchParams }: { searchParams: Promise
       {tab === "jur" && (
         <>
           <LegalForm initial={s.legal} />
+          <Section>
+            <Link className="btn-link" href="/admin/conexoes?tab=fontes">Cadastrar outros sites oficiais (tribunais, diários oficiais)</Link>
+          </Section>
           <Section>
             <TestButton service="legal" initial={checks.legal ?? null} />
           </Section>

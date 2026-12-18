@@ -26,6 +26,10 @@ export const FEATURE_LABELS: Record<FeatureKey, [string, string]> = {
   agenda_files: ["Agenda e arquivos", "Organização do advogado"],
 };
 
+/** Fornecedores que fazem a pesquisa em fontes oficiais (busca na internet restrita a domínios oficiais). */
+export const RESEARCH_PROVIDERS = ["openai", "openrouter", "anthropic"] as const;
+export type ResearchProvider = (typeof RESEARCH_PROVIDERS)[number];
+
 /** Fornecedores de IA aceitos no painel. */
 export const AI_PROVIDERS = ["openai", "anthropic", "google", "openrouter", "compatible"] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
@@ -34,7 +38,7 @@ export const AI_PROVIDER_INFO: Record<AiProvider, { label: string; example: stri
   openai: { label: "OpenAI (ChatGPT)", example: "gpt-4o-mini", secret: "OPENAI_API_KEY" },
   anthropic: { label: "Anthropic (Claude)", example: "claude-sonnet-4-5", secret: "ANTHROPIC_API_KEY" },
   google: { label: "Google (Gemini)", example: "gemini-2.5-flash", secret: "GEMINI_API_KEY" },
-  openrouter: { label: "OpenRouter (centenas de modelos)", example: "meta-llama/llama-3.3-70b-instruct", secret: "OPENROUTER_API_KEY" },
+  openrouter: { label: "OpenRouter (centenas de modelos)", example: "openai/gpt-4o-mini", secret: "OPENROUTER_API_KEY" },
   compatible: { label: "Outro compatível com a OpenAI", example: "deepseek-chat", secret: "AI_COMPATIBLE_API_KEY" },
 };
 
@@ -48,7 +52,9 @@ export const settingsSchemas = {
     model: z.string().trim().max(200),
     /** Endereço da API, só para o fornecedor "compatível com OpenAI" (Groq, DeepSeek, Mistral, servidor próprio etc.). */
     base_url: z.string().trim().max(300).default(""),
-    /** Modelo OpenAI usado na pesquisa em fontes oficiais quando o fornecedor principal não é a OpenAI. */
+    /** Fornecedor da pesquisa em fontes oficiais. Vazio = o fornecedor principal, se ele pesquisar; senão OpenAI. */
+    research_provider: z.enum(["", ...RESEARCH_PROVIDERS]).default(""),
+    /** Modelo da pesquisa em fontes oficiais. Vazio = o modelo principal, quando o fornecedor é o mesmo. */
     research_model: z.string().trim().max(200).default(""),
     temperature: z.number().min(0).max(1),
     max_output_tokens: optInt,
@@ -76,6 +82,10 @@ export const settingsSchemas = {
     max_tokens: optInt,
     on_expire: z.enum(["block", "view"]),
   }),
+  billing: z.object({
+    /** Libera a criação de cobranças (checkout) pelo painel. A variável BILLING_ENABLED=true também libera. */
+    enabled: z.boolean().default(false),
+  }),
   legal: z.object({
     provider: z.enum(["", "oficial", "lic"]),
     contract: z.enum(["nc", "neg", "at"]),
@@ -98,7 +108,7 @@ const allFeatures = (on: FeatureKey[]) =>
 
 /** Mesmos valores semeados na migração. Usados quando a linha ainda não existe. */
 export const DEFAULT_SETTINGS: Settings = {
-  ai_model: { provider: "openai", model: "", base_url: "", research_model: "", temperature: 0.2, max_output_tokens: null },
+  ai_model: { provider: "openai", model: "", base_url: "", research_provider: "", research_model: "", temperature: 0.2, max_output_tokens: null },
   ai_limits: { tokens_user_day: null, tokens_user_month: null, cost_month_brl: null, alert_pct: 80 },
   features: allFeatures(["assistant", "petitions", "documents"]),
   plan: {
@@ -109,6 +119,7 @@ export const DEFAULT_SETTINGS: Settings = {
     mp_plan_id: null,
     features: allFeatures(["assistant", "petitions", "documents"]),
   },
+  billing: { enabled: false },
   trial: { days: 3, ai_requests: null, documents: null, petitions: null, max_tokens: null, on_expire: "block" },
   legal: {
     provider: "",
@@ -117,9 +128,15 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
-/** Modelo OpenAI da pesquisa em fontes oficiais: o próprio modelo principal quando o fornecedor é a OpenAI. */
+/** Fornecedor da pesquisa em fontes oficiais: o escolhido; senão o principal, se ele pesquisar; senão OpenAI. */
+export function researchProvider(config: Settings["ai_model"]): ResearchProvider {
+  if (config.research_provider) return config.research_provider;
+  return (RESEARCH_PROVIDERS as readonly string[]).includes(config.provider) ? (config.provider as ResearchProvider) : "openai";
+}
+
+/** Modelo da pesquisa em fontes oficiais: o escolhido; senão o modelo principal quando o fornecedor é o mesmo. */
 export function researchModel(config: Settings["ai_model"]) {
-  return config.research_model || (config.provider === "openai" ? config.model : "");
+  return config.research_model || (researchProvider(config) === config.provider ? config.model : "");
 }
 
 export function isSettingKey(key: string): key is SettingKey {

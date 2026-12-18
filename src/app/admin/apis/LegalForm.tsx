@@ -15,7 +15,7 @@ const SOURCES: [keyof Settings["legal"]["sources"], string, string][] = [
 export default function LegalForm({ initial }: { initial: Settings["legal"] }) {
   const [v, setV] = useState(initial);
   return (
-    <Section title="Fontes jurídicas oficiais" desc="A pesquisa usa a ferramenta web da OpenAI, limitada a domínios oficiais brasileiros; links são conferidos antes de serem apresentados. Nenhuma pesquisa processual ou doutrinária é feita.">
+    <Section title="Fontes jurídicas oficiais" desc="Ligue Fontes oficiais e escolha o que pesquisar. A busca fica limitada a sites oficiais brasileiros (os prontos e os que você cadastrar) e cada link é conferido antes de aparecer. O fornecedor da pesquisa é escolhido em Modelos de IA.">
       <div className="grid-auto">
         <label className="field">
           Fornecedor

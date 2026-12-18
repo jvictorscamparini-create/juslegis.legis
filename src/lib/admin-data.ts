@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { serviceRoleKey, supabasePublicConfig } from "@/lib/env";
 import { secretStatuses } from "@/lib/secrets";
-import { AI_PROVIDER_INFO, mergeSettings, type Settings } from "@/lib/settings";
+import { AI_PROVIDER_INFO, mergeSettings, researchProvider, type Settings } from "@/lib/settings";
 import type { CheckInfo } from "@/components/admin/kit";
 
 export async function loadSettingsFor(supabase: SupabaseClient): Promise<Settings> {
@@ -24,6 +24,7 @@ export const statusLabel = (c: CheckInfo | undefined, defined: boolean) => (c ? 
 export async function loadSecretsPresent(settings?: Settings) {
   const st = await secretStatuses();
   const aiSecret = AI_PROVIDER_INFO[settings?.ai_model.provider ?? "openai"].secret as keyof typeof st;
+  const researchSecret = AI_PROVIDER_INFO[settings ? researchProvider(settings.ai_model) : "openai"].secret as keyof typeof st;
   const has = (n: keyof typeof st) => st[n].source !== null;
   return {
     openai: has("OPENAI_API_KEY"),
@@ -33,6 +34,6 @@ export async function loadSecretsPresent(settings?: Settings) {
     mpWebhook: has("MP_WEBHOOK_SECRET"),
     supabaseUrl: !!supabasePublicConfig(),
     serviceRole: !!serviceRoleKey(),
-    legal: has("OPENAI_API_KEY"),
+    legal: has(researchSecret),
   };
 }

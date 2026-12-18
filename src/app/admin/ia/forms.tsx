@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { numOrNull, SaveSettingButton, Section, TestButton, ToggleRow, type CheckInfo } from "@/components/admin/kit";
 import { useToast } from "@/components/Toast";
-import { AI_PROVIDER_INFO, AI_PROVIDERS, FEATURE_KEYS, FEATURE_LABELS, type AiProvider, type Settings } from "@/lib/settings";
+import { AI_PROVIDER_INFO, AI_PROVIDERS, FEATURE_KEYS, FEATURE_LABELS, RESEARCH_PROVIDERS, researchProvider, type AiProvider, type ResearchProvider, type Settings } from "@/lib/settings";
 
 const nv = (v: number | null) => (v == null ? "" : String(v));
 
@@ -45,9 +45,19 @@ export function ModelForm({ initial, check }: { initial: Settings["ai_model"]; c
           <input className="input" type="number" min="1" value={nv(v.max_output_tokens)} onChange={(e) => setV({ ...v, max_output_tokens: numOrNull(e.target.value) })} placeholder="Sem limite definido" />
         </label>
         <label className="field">
-          Modelo OpenAI para pesquisa em fontes oficiais
-          <input className="input" value={v.research_model} onChange={(e) => setV({ ...v, research_model: e.target.value.trim() })} placeholder={v.provider === "openai" ? "Vazio = usa o modelo ativo" : "ex.: gpt-4o-mini"} />
-          <span className="hint">A busca de leis e jurisprudência em sites oficiais usa a ferramenta de pesquisa da OpenAI, mesmo quando o fornecedor principal é outro.</span>
+          Fornecedor da pesquisa em fontes oficiais
+          <select className="select" value={v.research_provider} onChange={(e) => setV({ ...v, research_provider: e.target.value as "" | ResearchProvider })}>
+            <option value="">Automático (agora: {AI_PROVIDER_INFO[researchProvider({ ...v, research_provider: "" })].label})</option>
+            {RESEARCH_PROVIDERS.map((p) => (
+              <option key={p} value={p}>{AI_PROVIDER_INFO[p].label}</option>
+            ))}
+          </select>
+          <span className="hint">Busca leis e jurisprudência só em sites oficiais. Automático usa o fornecedor principal quando ele sabe pesquisar (OpenRouter, OpenAI ou Anthropic); senão, a OpenAI.</span>
+        </label>
+        <label className="field">
+          Modelo da pesquisa em fontes oficiais
+          <input className="input" value={v.research_model} onChange={(e) => setV({ ...v, research_model: e.target.value.trim() })} placeholder={researchProvider(v) === v.provider ? "Vazio = usa o modelo ativo" : `ex.: ${AI_PROVIDER_INFO[researchProvider(v)].example}`} />
+          <span className="hint">Deixe vazio para usar o mesmo modelo do assistente.</span>
         </label>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

@@ -31,7 +31,9 @@ describe("configuração do fornecedor", () => {
   });
   it("modelo da pesquisa oficial", () => {
     expect(researchModel(cfg("openai"))).toBe("m-1");
-    expect(researchModel(cfg("anthropic"))).toBe("");
+    // Anthropic também pesquisa: sem escolha própria, a pesquisa usa o mesmo fornecedor e modelo.
+    expect(researchModel(cfg("anthropic"))).toBe("m-1");
+    expect(researchModel(cfg("google"))).toBe("");
     expect(researchModel(cfg("anthropic", { research_model: "gpt-4o-mini" }))).toBe("gpt-4o-mini");
   });
   it("endereço compatível só https (ou localhost)", () => {

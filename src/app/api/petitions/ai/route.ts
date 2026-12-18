@@ -5,6 +5,7 @@ import { aiError, generate } from "@/lib/ai";
 import { apiRequireUser, jsonError } from "@/lib/auth";
 import { activePrompt, loadAccess, loadAllSettings, loadUsage, recordUsage } from "@/lib/runtime";
 import { legalResearchHash, type VerifiedLegalSource } from "@/lib/legal-research";
+import { enabledMcpServers } from "@/lib/connections-store";
 
 export const maxDuration = 120;
 
@@ -140,6 +141,7 @@ export async function POST(request: Request) {
   const result = await generate({
     config: settings.ai_model,
     instructions: (await activePrompt()) ?? undefined,
+    mcp: await enabledMcpServers(),
     input: [{ role: "user", content: [{ type: "input_text", text: buildPrompt(action, petition, verifiedSources, selection, currentText) }] }],
   });
   if (!result.ok) return jsonError(503, result.message, { code: result.code });
