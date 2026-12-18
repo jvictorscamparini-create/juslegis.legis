@@ -1,7 +1,8 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { getOpenAiKey } from "@/lib/secrets";
+import { getAiKey } from "@/lib/secrets";
+import type { ResearchProvider } from "@/lib/settings";
 
 export type LegalSourceCategory = "legislation" | "summaries" | "case_law";
 
@@ -37,7 +38,7 @@ type ResearchResponse = {
   usage?: { input_tokens?: number; output_tokens?: number };
 };
 
-const OFFICIAL_DOMAINS: Record<LegalSourceCategory, string[]> = {
+export const OFFICIAL_DOMAINS: Record<LegalSourceCategory, string[]> = {
   legislation: ["planalto.gov.br", "lexml.gov.br", "senado.leg.br", "camara.leg.br"],
   summaries: ["stf.jus.br", "stj.jus.br"],
   case_law: ["stf.jus.br", "stj.jus.br", "tst.jus.br", "tse.jus.br", "trf.jus.br", "trt.jus.br", "tre.jus.br"],
@@ -64,8 +65,17 @@ export function legalResearchHash(input: {
   return createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
 }
 
-function allowedDomains(categories: LegalSourceCategory[]) {
-  return [...new Set(categories.flatMap((category) => OFFICIAL_DOMAINS[category]))];
+type DomainMap = Record<LegalSourceCategory, string[]>;
+
+/** Domínios fixos somados aos cadastrados no painel (Fontes jurídicas). */
+export function mergeDomains(extra?: Partial<DomainMap>): DomainMap {
+  const out = {} as DomainMap;
+  for (const c of Object.keys(OFFICIAL_DOMAINS) as LegalSourceCategory[]) out[c] = [...new Set([...OFFICIAL_DOMAINS[c], ...(extra?.[c] ?? [])])];
+  return out;
+}
+
+function allowedDomains(categories: LegalSourceCategory[], map: DomainMap) {
+  return [...new Set(categories.flatMap((category) => map[category]))];
 }
 
 function officialUrl(value: string, domains: string[]) {
@@ -136,7 +146,82 @@ function citationsFrom(response: ResearchResponse) {
   return citations;
 }
 
+type Citation = { url: string; title: string };
+
+function openRouterCitations(raw: unknown): Citation[] {
+  const data = raw as { choices?: { message?: { annotations?: { type?: string; url_citation?: { url?: string; title?: string } }[] } }[] };
+  const out: Citation[] = [];
+  for (const a of data.choices?.[0]?.message?.annotations ?? []) {
+    const url = a.url_citation?.url;
+    if (a.type === "url_citation" && url) out.push({ url, title: a.url_citation?.title || url });
+  }
+  return out;
+}
+
+function anthropicCitations(raw: unknown): Citation[] {
+  const data = raw as { content?: { type?: string; content?: unknown; citations?: { url?: string; title?: string }[] }[] };
+  const out: Citation[] = [];
+  for (const block of data.content ?? []) {
+    if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
+      for (const r of block.content as { type?: string; url?: string; title?: string }[]) if (r.url) out.push({ url: r.url, title: r.title || r.url });
+    }
+    for (const c of block.citations ?? []) if (c.url) out.push({ url: c.url, title: c.title || c.url });
+  }
+  return out;
+}
+
+type Usage = { model?: string; input: number; output: number };
+
+type ResearchCall = {
+  url: string;
+  headers: Record<string, string>;
+  body: Record<string, unknown>;
+  citations: (raw: unknown) => Citation[];
+  usage: (raw: unknown) => Usage;
+};
+
+function researchRequest(provider: ResearchProvider, key: string, model: string, input: string, domains: string[]): ResearchCall {
+  if (provider === "openrouter") {
+    return {
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      headers: { Authorization: "Bearer " + key, "X-Title": "JusLegis" },
+      body: { model, messages: [{ role: "user", content: input }], plugins: [{ id: "web", max_results: 8, include_domains: domains }] },
+      citations: openRouterCitations,
+      usage: (raw: unknown): Usage => {
+        const d = raw as { model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+        return { model: d.model, input: d.usage?.prompt_tokens ?? 0, output: d.usage?.completion_tokens ?? 0 };
+      },
+    };
+  }
+  if (provider === "anthropic") {
+    return {
+      url: "https://api.anthropic.com/v1/messages",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: { model, max_tokens: 2048, messages: [{ role: "user", content: input }], tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5, allowed_domains: domains }] },
+      citations: anthropicCitations,
+      usage: (raw: unknown): Usage => {
+        const d = raw as { model?: string; usage?: { input_tokens?: number; output_tokens?: number } };
+        return { model: d.model, input: d.usage?.input_tokens ?? 0, output: d.usage?.output_tokens ?? 0 };
+      },
+    };
+  }
+  return {
+    url: "https://api.openai.com/v1/responses",
+    headers: { Authorization: "Bearer " + key },
+    body: { model, input, tools: [{ type: "web_search", filters: { allowed_domains: domains } }], tool_choice: "required", store: false },
+    citations: (raw: unknown) => citationsFrom(raw as ResearchResponse),
+    usage: (raw: unknown): Usage => {
+      const d = raw as ResearchResponse;
+      return { model: d.model, input: d.usage?.input_tokens ?? 0, output: d.usage?.output_tokens ?? 0 };
+    },
+  };
+}
+
 export async function searchOfficialLegalSources(opts: {
+  /** Fornecedor da pesquisa (OpenAI, OpenRouter ou Anthropic). Padrão: OpenAI. */
+  provider?: ResearchProvider;
+  /** Domínios oficiais extras, cadastrados no painel. */
+  extraDomains?: Partial<DomainMap>;
   model: string;
   topic: string;
   petitionType: string;
@@ -144,11 +229,13 @@ export async function searchOfficialLegalSources(opts: {
   categories: LegalSourceCategory[];
   fetchImpl?: typeof fetch;
 }): Promise<LegalResearchResult> {
-  const key = await getOpenAiKey();
+  const provider = opts.provider ?? "openai";
+  const key = await getAiKey(provider);
   if (!key) return { ok: false, code: "not_configured" };
   if (!opts.model) return { ok: false, code: "no_model" };
 
-  const domains = allowedDomains(opts.categories);
+  const map = mergeDomains(opts.extraDomains);
+  const domains = allowedDomains(opts.categories, map);
   if (!domains.length) return { ok: false, code: "no_sources" };
   const input = [
     "Pesquise fontes jurídicas brasileiras oficiais para o tema informado. Use somente os domínios oficiais permitidos.",
@@ -158,18 +245,13 @@ export async function searchOfficialLegalSources(opts: {
     "Retorne uma breve indicação do material oficial encontrado com citações de URL.",
   ].join("\n");
 
+  const request = researchRequest(provider, key, opts.model, input, domains);
   let response: Response;
   try {
-    response = await (opts.fetchImpl ?? fetch)("https://api.openai.com/v1/responses", {
+    response = await (opts.fetchImpl ?? fetch)(request.url, {
       method: "POST",
-      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: opts.model,
-        input,
-        tools: [{ type: "web_search", filters: { allowed_domains: domains } }],
-        tool_choice: "required",
-        store: false,
-      }),
+      headers: { ...request.headers, "Content-Type": "application/json" },
+      body: JSON.stringify(request.body),
       signal: AbortSignal.timeout(120_000),
     });
   } catch {
@@ -177,8 +259,9 @@ export async function searchOfficialLegalSources(opts: {
   }
   if (!response.ok) return { ok: false, code: "upstream" };
 
-  const data = (await response.json().catch(() => ({}))) as ResearchResponse;
-  const citations = citationsFrom(data).filter((source) => officialUrl(source.url, domains));
+  const data = (await response.json().catch(() => ({}))) as unknown;
+  const usage = request.usage(data);
+  const citations = request.citations(data).filter((source) => officialUrl(source.url, domains));
   const seen = new Set<string>();
   const candidates = citations.filter((source) => {
     const url = officialUrl(source.url, domains);
@@ -189,7 +272,7 @@ export async function searchOfficialLegalSources(opts: {
   const verified = (await Promise.all(candidates.map(async (source) => {
     const url = officialUrl(source.url, domains);
     if (!url || !(await verifySourceUrl(url.toString(), domains, opts.fetchImpl ?? fetch))) return null;
-    const category = opts.categories.some((candidate) => candidate !== "legislation" && OFFICIAL_DOMAINS[candidate].some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`)))
+    const category = opts.categories.some((candidate) => candidate !== "legislation" && map[candidate].some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`)))
       ? "case_law"
       : "legislation";
     return { title: source.title.slice(0, 300), url: url.toString(), category, verified_at: new Date().toISOString() } as VerifiedLegalSource;
@@ -198,9 +281,9 @@ export async function searchOfficialLegalSources(opts: {
 
   return {
     ok: true,
-    model: data.model ?? opts.model,
+    model: usage.model ?? opts.model,
     sources: verified,
-    inputTokens: data.usage?.input_tokens ?? 0,
-    outputTokens: data.usage?.output_tokens ?? 0,
+    inputTokens: usage.input,
+    outputTokens: usage.output,
   };
 }

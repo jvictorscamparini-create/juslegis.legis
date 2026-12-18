@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { isBillingEnabled, mpEnvironment } from "@/lib/env";
-import { loadAccess, loadPublicSettings } from "@/lib/runtime";
+import { loadAccess, loadAllSettings, loadPublicSettings } from "@/lib/runtime";
 import SubscribeButton from "./SubscribeButton";
 import CancelSubscriptionButton from "./CancelSubscriptionButton";
 
@@ -16,8 +16,9 @@ export default async function SubscriptionPage() {
     supabase.from("payments").select("mp_payment_id,amount,status,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(24),
   ]);
 
+  const billingOn = isBillingEnabled((await loadAllSettings())?.billing.enabled);
   const price = settings.plan.price_brl;
-  const canSubscribe = isBillingEnabled() && settings.plan.available && !!price && access.kind !== "subscription";
+  const canSubscribe = billingOn && settings.plan.available && !!price && access.kind !== "subscription";
   const situation =
     access.kind === "subscription"
       ? `Assinatura ativa${sub?.next_payment_date ? ` · próxima cobrança em ${new Date(sub.next_payment_date).toLocaleDateString("pt-BR")}` : ""}.`
@@ -44,7 +45,7 @@ export default async function SubscriptionPage() {
           </div>
           <SubscribeButton disabled={!canSubscribe} />
           <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
-            {!isBillingEnabled()
+            {!billingOn
               ? "O checkout seguro do Mercado Pago ainda não está habilitado. Nenhuma cobrança será feita."
               : !settings.plan.available
                 ? "O plano ainda não está disponível para novas assinaturas."

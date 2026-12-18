@@ -1,6 +1,7 @@
 import "server-only";
 import { getAiKey } from "@/lib/secrets";
 import { AI_PROVIDER_INFO, type AiProvider, type Settings } from "@/lib/settings";
+import { McpSession, mcpLabel, type McpServer } from "@/lib/mcp-client";
 
 // Integração com os fornecedores de IA escolhidos no painel: OpenAI (Responses API), Anthropic (Messages API),
 // Google Gemini (generateContent) e qualquer serviço compatível com a Chat Completions da OpenAI
@@ -65,7 +66,22 @@ type GenOpts = {
   instructions?: string;
   input: AiMessage[];
   fetchImpl?: typeof fetch;
+  /** Servidores MCP ativos no painel. A IA pode usar as ferramentas deles (exceto no Google Gemini). */
+  mcp?: McpServer[];
 };
+
+/** Rótulos únicos para os servidores MCP (os fornecedores exigem nomes sem espaços nem acentos). */
+export function mcpLabels(servers: McpServer[]) {
+  const used = new Set<string>();
+  return servers.map((s, i) => {
+    let label = mcpLabel(s.name, `servidor_${i + 1}`);
+    while (used.has(label)) label = `${label}_${i + 1}`;
+    used.add(label);
+    return label;
+  });
+}
+
+const bareToken = (t: string) => t.replace(/^bearer\s+/i, "");
 
 type ProviderCall = { url: string; headers: Record<string, string>; body: Record<string, unknown>; parse: (data: unknown) => { text: string; model?: string; inputTokens: number; outputTokens: number } };
 
@@ -96,6 +112,17 @@ function openAiResponsesCall(key: string, o: GenOpts): ProviderCall {
     store: false,
   };
   if (o.config.max_output_tokens) body.max_output_tokens = o.config.max_output_tokens;
+  const servers = o.mcp ?? [];
+  if (servers.length) {
+    const labels = mcpLabels(servers);
+    body.tools = servers.map((s, i) => ({
+      type: "mcp",
+      server_label: labels[i],
+      server_url: s.url,
+      require_approval: "never",
+      ...(s.token ? { headers: { Authorization: `Bearer ${bareToken(s.token)}` } } : {}),
+    }));
+  }
   return {
     url: "https://api.openai.com/v1/responses",
     headers: { Authorization: `Bearer ${key}` },
@@ -147,16 +174,24 @@ function anthropicCall(key: string, o: GenOpts): ProviderCall {
           ),
         },
   );
+  const servers = o.mcp ?? [];
+  const labels = mcpLabels(servers);
+  const body: Record<string, unknown> = {
+    model: o.config.model,
+    system: o.instructions || DEFAULT_INSTRUCTIONS,
+    messages,
+    temperature: o.config.temperature,
+    max_tokens: o.config.max_output_tokens ?? 4096,
+  };
+  const headers: Record<string, string> = { "x-api-key": key, "anthropic-version": "2023-06-01" };
+  if (servers.length) {
+    headers["anthropic-beta"] = "mcp-client-2025-04-04";
+    body.mcp_servers = servers.map((s, i) => ({ type: "url", url: s.url, name: labels[i], ...(s.token ? { authorization_token: bareToken(s.token) } : {}) }));
+  }
   return {
     url: "https://api.anthropic.com/v1/messages",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: {
-      model: o.config.model,
-      system: o.instructions || DEFAULT_INSTRUCTIONS,
-      messages,
-      temperature: o.config.temperature,
-      max_tokens: o.config.max_output_tokens ?? 4096,
-    },
+    headers,
+    body,
     parse: (raw) => {
       const data = raw as { model?: string; content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
       const text = (data.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
@@ -207,6 +242,102 @@ function buildCall(key: string, o: GenOpts): ProviderCall | null {
   }
 }
 
+type Posted = { ok: true; data: unknown } | { ok: false; result: AiResult };
+
+async function postCall(call: ProviderCall, provider: AiProvider, fetchImpl: typeof fetch): Promise<Posted> {
+  let res: Response;
+  try {
+    res = await fetchImpl(call.url, {
+      method: "POST",
+      headers: { ...call.headers, "Content-Type": "application/json" },
+      body: JSON.stringify(call.body),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    return { ok: false, result: aiError("network", provider) };
+  }
+  const data = (await res.json().catch(() => ({}))) as { error?: { code?: string; status?: string; type?: string } | null };
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) return { ok: false, result: aiError("auth", provider) };
+    if (res.status === 404 || data.error?.code === "model_not_found" || data.error?.type === "not_found_error") return { ok: false, result: aiError("model", provider) };
+    if (res.status === 429) return { ok: false, result: aiError("quota", provider) };
+    if (res.status === 400 && provider === "google" && data.error?.status === "INVALID_ARGUMENT" && /API key/i.test(JSON.stringify(data))) return { ok: false, result: aiError("auth", provider) };
+    return { ok: false, result: aiError("upstream", provider) };
+  }
+  return { ok: true, data };
+}
+
+const MAX_TOOL_ROUNDS = 6;
+const MAX_TOOL_OUTPUT = 20_000;
+
+type ChatToolCall = { id: string; type?: string; function?: { name?: string; arguments?: string } };
+
+/**
+ * OpenRouter e serviços compatíveis não conectam servidores MCP sozinhos: a JusLegis lista as ferramentas,
+ * entrega ao modelo como funções e executa cada chamada que o modelo pedir (até 6 rodadas).
+ */
+async function chatWithMcpTools(call: ProviderCall, o: GenOpts, provider: AiProvider, fetchImpl: typeof fetch): Promise<AiResult | null> {
+  const servers = o.mcp ?? [];
+  const labels = mcpLabels(servers);
+  const tools: unknown[] = [];
+  const route = new Map<string, { session: McpSession; tool: string }>();
+  for (const [i, server] of servers.entries()) {
+    try {
+      const session = new McpSession(server, fetchImpl);
+      await session.initialize();
+      for (const t of await session.listTools()) {
+        const fn = `${labels[i]}__${t.name}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
+        if (route.has(fn)) continue;
+        route.set(fn, { session, tool: t.name });
+        tools.push({ type: "function", function: { name: fn, description: (t.description ?? "").slice(0, 1000), parameters: t.inputSchema ?? { type: "object", properties: {} } } });
+      }
+    } catch {
+      /* servidor fora do ar: a IA segue sem as ferramentas dele */
+    }
+  }
+  if (!tools.length) return null;
+
+  const messages = [...((call.body.messages as unknown[]) ?? [])];
+  let inputTokens = 0;
+  let outputTokens = 0;
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const lastRound = round === MAX_TOOL_ROUNDS;
+    const body = { ...call.body, messages, ...(lastRound ? {} : { tools, tool_choice: "auto" }) };
+    const posted = await postCall({ ...call, body }, provider, fetchImpl);
+    if (!posted.ok) return posted.result;
+    const data = posted.data as {
+      model?: string;
+      choices?: { message?: { content?: string | null; tool_calls?: ChatToolCall[] } }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    inputTokens += data.usage?.prompt_tokens ?? 0;
+    outputTokens += data.usage?.completion_tokens ?? 0;
+    const message = data.choices?.[0]?.message;
+    const calls = (message?.tool_calls ?? []).filter((c) => c?.id && c.function?.name);
+    if (!calls.length || lastRound) {
+      const text = (typeof message?.content === "string" ? message.content : "").trim();
+      if (!text) return aiError("upstream", provider);
+      return { ok: true, text, model: data.model ?? o.config.model, inputTokens, outputTokens };
+    }
+    messages.push({ role: "assistant", content: message?.content ?? null, tool_calls: calls });
+    for (const c of calls) {
+      const target = route.get(c.function!.name!);
+      let output: string;
+      if (!target) output = "Ferramenta desconhecida.";
+      else {
+        try {
+          const args = c.function?.arguments ? JSON.parse(c.function.arguments) : {};
+          output = await target.session.callTool(target.tool, args);
+        } catch (e) {
+          output = `Falha ao executar a ferramenta: ${e instanceof Error ? e.message : "erro desconhecido"}`;
+        }
+      }
+      messages.push({ role: "tool", tool_call_id: c.id, content: output.slice(0, MAX_TOOL_OUTPUT) });
+    }
+  }
+  return aiError("upstream", provider);
+}
+
 export async function generate(opts: GenOpts): Promise<AiResult> {
   const provider = opts.config.provider;
   const key = await getAiKey(provider);
@@ -214,28 +345,16 @@ export async function generate(opts: GenOpts): Promise<AiResult> {
   if (!opts.config.model) return aiError("no_model", provider);
   const call = buildCall(key, opts);
   if (!call) return aiError("not_configured", provider);
+  const fetchImpl = opts.fetchImpl ?? fetch;
 
-  let res: Response;
-  try {
-    res = await (opts.fetchImpl ?? fetch)(call.url, {
-      method: "POST",
-      headers: { ...call.headers, "Content-Type": "application/json" },
-      body: JSON.stringify(call.body),
-      signal: AbortSignal.timeout(120_000),
-    });
-  } catch {
-    return aiError("network", provider);
+  if ((provider === "openrouter" || provider === "compatible") && opts.mcp?.length) {
+    const withTools = await chatWithMcpTools(call, opts, provider, fetchImpl);
+    if (withTools) return withTools;
   }
 
-  const data = (await res.json().catch(() => ({}))) as { error?: { code?: string; status?: string; type?: string } | null };
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) return aiError("auth", provider);
-    if (res.status === 404 || data.error?.code === "model_not_found" || data.error?.type === "not_found_error") return aiError("model", provider);
-    if (res.status === 429) return aiError("quota", provider);
-    if (res.status === 400 && provider === "google" && data.error?.status === "INVALID_ARGUMENT" && /API key/i.test(JSON.stringify(data))) return aiError("auth", provider);
-    return aiError("upstream", provider);
-  }
-  const out = call.parse(data);
+  const posted = await postCall(call, provider, fetchImpl);
+  if (!posted.ok) return posted.result;
+  const out = call.parse(posted.data);
   if (!out.text) return aiError("upstream", provider);
   return { ok: true, text: out.text, model: out.model ?? opts.config.model, inputTokens: out.inputTokens, outputTokens: out.outputTokens };
 }

@@ -22,9 +22,11 @@ const GROUPS: [string, Item[]][] = [
   [
     "INTEGRAÇÕES",
     [
+      { label: "Conectar serviços", icon: "plug", href: "/admin/conexoes" },
+      { label: "Servidores MCP", icon: "term", href: "/admin/conexoes?tab=mcp" },
+      { label: "Fontes jurídicas", icon: "landmark", href: "/admin/conexoes?tab=fontes" },
       { label: "Gerenciamento de APIs", icon: "plug", href: "/admin/apis" },
       { label: "Mercado Pago", icon: "card", href: "/admin/mercado-pago?tab=planos" },
-      { label: "Fontes jurídicas", icon: "landmark", href: "/admin/apis?tab=jur" },
       { label: "Webhooks", icon: "link", href: "/admin/mercado-pago?tab=webhooks" },
     ],
   ],

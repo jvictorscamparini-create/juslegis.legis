@@ -5,7 +5,8 @@ import { apiRequireUser, jsonError } from "@/lib/auth";
 import { loadAccess, loadAllSettings, loadUsage, recordUsage } from "@/lib/runtime";
 import { legalResearchHash, searchOfficialLegalSources, type LegalSourceCategory, type VerifiedLegalResearch } from "@/lib/legal-research";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { researchModel } from "@/lib/settings";
+import { AI_PROVIDER_INFO, researchModel, researchProvider } from "@/lib/settings";
+import { extraLegalDomains } from "@/lib/connections-store";
 
 export const maxDuration = 120;
 
@@ -48,7 +49,10 @@ export async function POST(request: Request) {
 
   const form = (petition.form ?? {}) as Record<string, string>;
   const foundations = Array.isArray(petition.foundations) ? petition.foundations.filter((item): item is string => typeof item === "string") : [];
+  const provider = researchProvider(settings.ai_model);
   const result = await searchOfficialLegalSources({
+    provider,
+    extraDomains: await extraLegalDomains(),
     model: researchModel(settings.ai_model),
     topic: parsed.data.topic,
     petitionType: form.tipo ?? "",
@@ -58,8 +62,8 @@ export async function POST(request: Request) {
   if (!result.ok) {
     const status = result.code === "no_model" || result.code === "not_configured" ? 503 : result.code === "no_sources" ? 422 : 502;
     const errors = {
-      no_model: "Nenhum modelo OpenAI foi definido para a pesquisa em fontes oficiais.",
-      not_configured: "A pesquisa em fontes oficiais usa a OpenAI, e a chave da OpenAI ainda não foi informada.",
+      no_model: "Nenhum modelo foi definido para a pesquisa em fontes oficiais.",
+      not_configured: `A pesquisa em fontes oficiais usa ${AI_PROVIDER_INFO[provider].label}, e a chave desse fornecedor ainda não foi informada.`,
       no_sources: "Nenhuma fonte oficial foi encontrada e validada. Nenhuma referência foi adicionada.",
       upstream: "A pesquisa oficial não pôde ser concluída.",
       network: "Não foi possível contatar o serviço de pesquisa.",

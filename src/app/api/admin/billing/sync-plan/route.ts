@@ -10,14 +10,14 @@ export async function POST() {
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth.ctx;
 
-  if (!isBillingEnabled()) {
-    return jsonError(409, "Cobranças desativadas no servidor (BILLING_ENABLED). Nada foi enviado ao Mercado Pago.");
+  const { data } = await supabase.from("admin_settings").select("key,value");
+  const settings = mergeSettings(data);
+  if (!isBillingEnabled(settings.billing.enabled)) {
+    return jsonError(409, "Cobranças desligadas (ligue em Mercado Pago > Ambiente). Nada foi enviado ao Mercado Pago.");
   }
   if (mpEnvironment() !== "test") {
     return jsonError(409, "A sincronização está limitada ao ambiente de teste.");
   }
-  const { data } = await supabase.from("admin_settings").select("key,value");
-  const settings = mergeSettings(data);
   const plan = settings.plan;
   if (!plan.price_brl) return jsonError(422, "Defina o valor mensal do plano antes de sincronizar.");
 

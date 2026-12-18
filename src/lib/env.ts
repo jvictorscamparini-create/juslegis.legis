@@ -51,9 +51,12 @@ export function mpWebhookSecret() {
   return process.env.MERCADO_PAGO_WEBHOOK_SECRET || process.env.MP_WEBHOOK_SECRET || null;
 }
 
-/** Trava de cobranças: somente o valor exato "true" libera a criação de checkouts. */
-export function isBillingEnabled() {
-  return process.env.BILLING_ENABLED === "true";
+/**
+ * Trava de cobranças. Libera a criação de checkouts quando o Administrador Geral liga "Cobranças" no painel
+ * (Mercado Pago > Ambiente) ou quando a variável BILLING_ENABLED vale exatamente "true".
+ */
+export function isBillingEnabled(panelEnabled = false) {
+  return panelEnabled === true || process.env.BILLING_ENABLED === "true";
 }
 
 export function siteUrl() {

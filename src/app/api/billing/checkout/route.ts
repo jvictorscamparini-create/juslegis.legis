@@ -15,15 +15,15 @@ export async function POST() {
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth.ctx;
 
-  if (!isBillingEnabled()) {
+  const settings = await loadAllSettings();
+  const admin = createAdminClient();
+  if (!settings || !admin) return jsonError(503, "Servidor sem configuração completa. Nenhuma cobrança foi iniciada.");
+  if (!isBillingEnabled(settings.billing.enabled)) {
     return jsonError(503, "O checkout seguro do Mercado Pago ainda não está habilitado. Nenhuma cobrança foi iniciada.");
   }
   if (mpEnvironment() !== "test") {
     return jsonError(503, "Este deploy só permite checkout com credenciais de teste.");
   }
-  const settings = await loadAllSettings();
-  const admin = createAdminClient();
-  if (!settings || !admin) return jsonError(503, "Servidor sem configuração completa. Nenhuma cobrança foi iniciada.");
   const plan = settings.plan;
   if (!plan.available || !plan.price_brl) return jsonError(409, "O plano ainda não está disponível para novas assinaturas.");
 
