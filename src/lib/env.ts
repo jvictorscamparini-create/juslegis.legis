@@ -38,8 +38,17 @@ export function aiEnvKey(name: "ANTHROPIC_API_KEY" | "GEMINI_API_KEY" | "OPENROU
 
 export type MpEnvironment = "test" | "prod";
 
+/** Ambiente definido no servidor (variável MERCADO_PAGO_ENVIRONMENT). Use activeMpEnvironment() no código. */
 export function mpEnvironment(): MpEnvironment {
   return (process.env.MERCADO_PAGO_ENVIRONMENT ?? process.env.MP_ENVIRONMENT) === "prod" ? "prod" : "test";
+}
+
+/**
+ * Ambiente em uso: o escolhido no painel (Mercado Pago > Ambiente). A variável do servidor só consegue
+ * forçar produção; com ela em "test", quem decide é o painel.
+ */
+export function resolveMpEnvironment(panel: MpEnvironment | undefined | null): MpEnvironment {
+  return panel === "prod" || mpEnvironment() === "prod" ? "prod" : "test";
 }
 
 export function mpAccessToken(env: MpEnvironment = mpEnvironment()) {

@@ -1,7 +1,8 @@
 import { DataTable, ReadOnlyField, Section, Tabs, TestCard } from "@/components/admin/kit";
 import { loadLastChecks, loadSettingsFor, loadSecretsPresent, statusLabel } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/auth";
-import { isBillingEnabled, mpEnvironment } from "@/lib/env";
+import { isBillingEnabled, resolveMpEnvironment } from "@/lib/env";
+import { planIdField } from "@/lib/billing-env";
 import { publicSiteUrl } from "@/lib/site-config";
 import SyncPlanButton from "./SyncPlanButton";
 import BillingForm from "./BillingForm";
@@ -23,18 +24,20 @@ export default async function MercadoPagoPage({ searchParams }: { searchParams: 
     return Object.fromEntries((data ?? []).map((p) => [p.id, p.email]));
   };
 
+  const env = resolveMpEnvironment(s.billing.environment);
+  const planId = s.plan[planIdField(env)];
   let body: React.ReactNode = null;
   if (tab === "planos") {
     body = (
       <>
         <Section title="Conta recebedora" desc="Todas as assinaturas são pagas à única conta empresarial PJ do proprietário. Clientes não configuram gateway, tokens ou webhooks.">
           <div className="grid-auto">
-            <ReadOnlyField label="Conta recebedora" value={checks[mpEnvironment() === "prod" ? "mp_prod" : "mp_test"]?.ok ? "Conectada (último teste)" : "Não conectada ou não testada"} />
+            <ReadOnlyField label="Conta recebedora" value={checks[env === "prod" ? "mp_prod" : "mp_test"]?.ok ? "Conectada (último teste)" : "Não conectada ou não testada"} />
             <ReadOnlyField label="Cobranças" value={isBillingEnabled(s.billing.enabled) ? "Habilitadas" : "Desabilitadas (ligue em Ambiente)"} />
           </div>
         </Section>
-        <Section title="Plano no Mercado Pago" desc="Plano padrão sincronizado com a API de Assinaturas. A sincronização cria o plano no Mercado Pago, mas não cobra ninguém.">
-          <DataTable cols={["Plano", "Valor", "Periodicidade", "Disponível", "ID externo"]} rows={s.plan.mp_plan_id ? [["Assinatura mensal", s.plan.price_brl ? brl(s.plan.price_brl) : "—", "Mensal", s.plan.available ? "Sim" : "Não", s.plan.mp_plan_id]] : []} empty="Plano ainda não sincronizado." />
+        <Section title="Plano no Mercado Pago" desc="Plano padrão sincronizado com a API de Assinaturas. A sincronização cria o plano no Mercado Pago, mas não cobra ninguém." tag={env === "prod" ? "PRODUÇÃO" : "TESTE"}>
+          <DataTable cols={["Plano", "Valor", "Periodicidade", "Disponível", "ID externo"]} rows={planId ? [["Assinatura mensal", s.plan.price_brl ? brl(s.plan.price_brl) : "—", "Mensal", s.plan.available ? "Sim" : "Não", planId]] : []} empty={env === "prod" ? "Plano ainda não sincronizado em produção." : "Plano ainda não sincronizado."} />
           <SyncPlanButton enabled={isBillingEnabled(s.billing.enabled)} />
         </Section>
       </>
@@ -97,8 +100,8 @@ export default async function MercadoPagoPage({ searchParams }: { searchParams: 
   } else {
     body = (
       <>
-      <BillingForm initial={s.billing} envOn={isBillingEnabled()} />
-      <Section title="Ambientes" desc="Inicie em teste; produção só após validar o fluxo completo. As chaves de cada ambiente são informadas em Integrações e APIs > Mercado Pago." tag={mpEnvironment() === "prod" ? "PRODUÇÃO" : "TESTE"}>
+      <BillingForm initial={s.billing} envOn={isBillingEnabled()} serverForcesProd={resolveMpEnvironment(null) === "prod"} prodCheck={checks.mp_prod ?? null} />
+      <Section title="Ambientes" desc="Inicie em teste; produção só após validar o fluxo completo. As chaves de cada ambiente são informadas em Integrações e APIs > Mercado Pago." tag={env === "prod" ? "PRODUÇÃO" : "TESTE"}>
         <div className="grid-auto" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))" }}>
           <TestCard service="mp_test" name="Teste" desc="Credenciais de sandbox." status={statusLabel(checks.mp_test, sp.mpTest)} initial={checks.mp_test ?? null} />
           <TestCard service="mp_prod" name="Produção" desc="Credenciais reais. O teste só consulta a conta; nada é cobrado." status={statusLabel(checks.mp_prod, sp.mpProd)} initial={checks.mp_prod ?? null} />

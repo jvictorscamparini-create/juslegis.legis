@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiRequireAdmin, jsonError } from "@/lib/auth";
-import { isSettingKey, mergeSettings, parseSetting } from "@/lib/settings";
+import { applyBillingChange } from "@/lib/billing-env";
+import { DEFAULT_SETTINGS, isSettingKey, mergeSettings, parseSetting, type Settings } from "@/lib/settings";
 
-const bodySchema = z.object({ key: z.string(), value: z.unknown() });
+const bodySchema = z.object({ key: z.string(), value: z.unknown(), confirm: z.string().max(40).optional() });
 
 export async function GET() {
   const auth = await apiRequireAdmin();
@@ -27,7 +28,8 @@ export async function PUT(request: Request) {
   let value = body.data.value;
   // O ID do plano no Mercado Pago só é alterado pela sincronização, nunca pelo formulário.
   if (key === "plan" && value && typeof value === "object") {
-    value = { ...value, mp_plan_id: (current?.value as { mp_plan_id?: string | null } | undefined)?.mp_plan_id ?? null };
+    const cur = (current?.value ?? {}) as { mp_plan_id?: string | null; mp_plan_id_prod?: string | null };
+    value = { ...value, mp_plan_id: cur.mp_plan_id ?? null, mp_plan_id_prod: cur.mp_plan_id_prod ?? null };
   }
   // O momento em que os cadastros foram fechados é marcado pelo servidor.
   if (key === "security" && value && typeof value === "object") {
@@ -40,18 +42,41 @@ export async function PUT(request: Request) {
   if (!parsed.success) {
     return jsonError(422, "Valores inválidos.", { issues: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) });
   }
+  let finalValue: unknown = parsed.data;
+  let action = "settings.update";
+  // Troca de ambiente do Mercado Pago: confirmação, teste de produção recente e cobranças desligadas.
+  if (key === "billing") {
+    const beforeParsed = parseSetting("billing", current?.value ?? DEFAULT_SETTINGS.billing);
+    const before = (beforeParsed.success ? beforeParsed.data : DEFAULT_SETTINGS.billing) as Settings["billing"];
+    const next = parsed.data as Settings["billing"];
+    let lastProdCheckOkAt: string | null = null;
+    if (next.environment === "prod" && before.environment !== "prod") {
+      const { data: check } = await supabase
+        .from("integration_checks")
+        .select("ok,created_at")
+        .eq("service", "mp_prod")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ ok: boolean; created_at: string }>();
+      lastProdCheckOkAt = check?.ok ? check.created_at : null;
+    }
+    const change = applyBillingChange(before, next, { confirm: body.data.confirm, lastProdCheckOkAt });
+    if (!change.ok) return jsonError(change.status, change.message);
+    finalValue = change.value;
+    if (change.environmentChanged) action = "billing.environment";
+  }
 
   const { error } = await supabase
     .from("admin_settings")
-    .upsert({ key, value: parsed.data, updated_at: new Date().toISOString(), updated_by: user.id });
+    .upsert({ key, value: finalValue, updated_at: new Date().toISOString(), updated_by: user.id });
   if (error) return jsonError(500, "Não foi possível gravar a configuração.");
 
   await supabase.from("admin_audit_log").insert({
     actor_id: user.id,
-    action: "settings.update",
+    action,
     target: key,
     before: current?.value ?? null,
-    after: parsed.data,
+    after: finalValue,
   });
-  return NextResponse.json({ ok: true, value: parsed.data });
+  return NextResponse.json({ ok: true, value: finalValue });
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { isSupabaseConfigured } from "@/lib/env";
 import { oauthProviderStatus } from "@/lib/auth-flow";
 import { postLoginPath } from "@/lib/safe-redirect";
@@ -49,7 +50,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
       <div style={{ background: "var(--paper)", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px 24px" }}>
-        <LoginForm configured={configured} googleStatus={googleStatus} initialError={erro ? ERRORS[erro] ?? null : null} next={safeNext} recovery={recovery === "1"} signupOpen={security.signup_open} startInSignup={modo === "cadastro" && security.signup_open} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, width: "100%" }}>
+          <LoginForm configured={configured} googleStatus={googleStatus} initialError={erro ? ERRORS[erro] ?? null : null} next={safeNext} recovery={recovery === "1"} signupOpen={security.signup_open} startInSignup={modo === "cadastro" && security.signup_open} />
+          <div style={{ fontSize: 12, color: "var(--muted)" }}>
+            <Link href="/termos">Termos de uso</Link> · <Link href="/privacidade">Política de privacidade</Link>
+          </div>
+        </div>
       </div>
     </div>
   );

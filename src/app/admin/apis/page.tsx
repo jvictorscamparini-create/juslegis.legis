@@ -1,7 +1,7 @@
 import { ReadOnlyField, SecretEditor, SecretRows, Section, TestButton, TestCard, Tabs } from "@/components/admin/kit";
 import { loadLastChecks, loadSettingsFor, loadSecretsPresent, statusLabel } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/auth";
-import { isBillingEnabled, mpEnvironment } from "@/lib/env";
+import { isBillingEnabled, resolveMpEnvironment } from "@/lib/env";
 import Link from "next/link";
 import { AI_PROVIDER_INFO, researchProvider } from "@/lib/settings";
 import { loadConnections } from "@/lib/connections-store";
@@ -70,14 +70,14 @@ export default async function ApisPage({ searchParams }: { searchParams: Promise
         <>
           <Section title="Configuração operacional" desc="Todos os pagamentos vão para a única conta empresarial PJ do proprietário. Assinantes não configuram gateway.">
             <div className="grid-auto">
-              <ReadOnlyField label="Ambiente ativo (MP_ENVIRONMENT)" value={mpEnvironment() === "prod" ? "Produção" : "Teste"} />
+              <ReadOnlyField label="Ambiente ativo" value={resolveMpEnvironment(s.billing.environment) === "prod" ? "Produção (dinheiro de verdade)" : "Teste — troque em Mercado Pago > Ambiente"} />
               <ReadOnlyField label="Cobranças" value={b ? "Habilitadas" : "Desabilitadas — ligue em Mercado Pago > Ambiente"} />
               <ReadOnlyField label="Plano mensal padrão" value={s.plan.mp_plan_id ? `Sincronizado (${s.plan.mp_plan_id})` : "Não sincronizado"} />
             </div>
             <TestButton service="mp_test" label="Testar conexão (teste)" initial={checks.mp_test ?? null} />
             <TestButton service="mp_prod" label="Testar conexão (produção)" initial={checks.mp_prod ?? null} />
           </Section>
-          <SecretEditor canStore={canStore} missing={missing} rows={[{ label: "Access token (teste)", kind: "Secreta · sandbox", ...st.MP_ACCESS_TOKEN_TEST }, { label: "Access token (produção)", kind: "Secreta · produção", hint: "Só será usado quando o ambiente de produção e as cobranças forem liberados.", ...st.MP_ACCESS_TOKEN_PROD }, { label: "Segredo de assinatura do webhook", kind: "Secreta", ...st.MP_WEBHOOK_SECRET }]} />
+          <SecretEditor canStore={canStore} missing={missing} rows={[{ label: "Access token (teste)", kind: "Secreta · sandbox", ...st.MP_ACCESS_TOKEN_TEST }, { label: "Access token (produção)", kind: "Secreta · produção", hint: "Só é usado quando o ambiente de produção for escolhido em Mercado Pago > Ambiente.", ...st.MP_ACCESS_TOKEN_PROD }, { label: "Segredo de assinatura do webhook", kind: "Secreta", hint: "O mesmo segredo vale para os avisos de teste e de produção da sua aplicação no Mercado Pago.", ...st.MP_WEBHOOK_SECRET }]} />
         </>
       )}
 

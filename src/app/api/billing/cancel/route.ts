@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { apiRequireUser, jsonError } from "@/lib/auth";
-import { mpEnvironment } from "@/lib/env";
 import { mpRequest, type MpPreapproval } from "@/lib/mercadopago";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -9,9 +8,6 @@ export async function POST() {
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth.ctx;
 
-  if (mpEnvironment() !== "test") {
-    return jsonError(503, "O cancelamento automático está limitado a assinaturas de teste.");
-  }
   const { data: subscription } = await supabase
     .from("subscriptions")
     .select("mp_preapproval_id,environment,status")
@@ -21,9 +17,10 @@ export async function POST() {
     .limit(1)
     .maybeSingle<{ mp_preapproval_id: string | null; environment: string; status: string }>();
   if (!subscription?.mp_preapproval_id) return jsonError(404, "Nenhuma assinatura ativa foi encontrada.");
-  if (subscription.environment !== "test") return jsonError(409, "A assinatura não pertence ao ambiente de teste.");
+  const env = subscription.environment === "prod" ? "prod" : "test";
 
-  const result = await mpRequest<MpPreapproval>("test", `/preapproval/${encodeURIComponent(subscription.mp_preapproval_id)}`, {
+  // Cancela no ambiente em que a assinatura foi criada.
+  const result = await mpRequest<MpPreapproval>(env, `/preapproval/${encodeURIComponent(subscription.mp_preapproval_id)}`, {
     method: "PUT",
     body: { status: "cancelled" },
   });
@@ -37,7 +34,7 @@ export async function POST() {
     .update({ status: "cancelled", updated_at: new Date().toISOString() })
     .eq("mp_preapproval_id", subscription.mp_preapproval_id)
     .eq("user_id", user.id)
-    .eq("environment", "test");
+    .eq("environment", env);
   if (error) return jsonError(503, "Cancelamento confirmado, mas não foi possível atualizar o registro local.");
   return NextResponse.json({ ok: true });
 }
