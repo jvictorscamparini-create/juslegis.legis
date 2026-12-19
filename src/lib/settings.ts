@@ -72,6 +72,8 @@ export const settingsSchemas = {
     renewal: z.enum(["auto", "man"]),
     available: z.boolean(),
     mp_plan_id: z.string().nullable(),
+    /** ID do mesmo plano no ambiente de produção (cada ambiente do Mercado Pago tem o seu). */
+    mp_plan_id_prod: z.string().nullable().default(null),
     features: featuresSchema,
   }),
   trial: z.object({
@@ -85,6 +87,10 @@ export const settingsSchemas = {
   billing: z.object({
     /** Libera a criação de cobranças (checkout) pelo painel. A variável BILLING_ENABLED=true também libera. */
     enabled: z.boolean().default(false),
+    /** Ambiente do Mercado Pago em uso. Produção cobra dinheiro de verdade. */
+    environment: z.enum(["test", "prod"]).default("test"),
+    /** Quando o ambiente foi trocado pela última vez (marcado pelo servidor). */
+    environment_changed_at: z.string().nullable().default(null),
   }),
   /** Configurações gerais do site. */
   general: z.object({
@@ -145,9 +151,10 @@ export const DEFAULT_SETTINGS: Settings = {
     renewal: "auto",
     available: false,
     mp_plan_id: null,
+    mp_plan_id_prod: null,
     features: allFeatures(["assistant", "petitions", "documents"]),
   },
-  billing: { enabled: false },
+  billing: { enabled: false, environment: "test", environment_changed_at: null },
   trial: { days: 3, ai_requests: null, documents: null, petitions: null, max_tokens: null, on_expire: "block" },
   general: { site_url: "", support_email: "" },
   appearance: { accent: "#b9965b" },

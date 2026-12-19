@@ -4,6 +4,7 @@ import { computeAccess, EMPTY_USAGE, type Access, type Usage } from "@/lib/acces
 import { getAiKey } from "@/lib/secrets";
 import { DEFAULT_SETTINGS, mergeSettings, type PublicSettings, type Settings } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { resolveMpEnvironment, type MpEnvironment } from "@/lib/env";
 
 // Leituras de servidor usadas pelo workspace e pelas rotas de IA.
 
@@ -35,12 +36,26 @@ export async function loadPublicSettings(supabase: SupabaseClient): Promise<Publ
   };
 }
 
+let envCache: { at: number; value: MpEnvironment } | null = null;
+
+/** Ambiente do Mercado Pago em uso, com cache curto (o painel pode trocar entre teste e produção). */
+async function currentMpEnvironment(): Promise<MpEnvironment> {
+  if (envCache && Date.now() - envCache.at < 15_000) return envCache.value;
+  const settings = await loadAllSettings();
+  const value = resolveMpEnvironment(settings?.billing.environment);
+  envCache = { at: Date.now(), value };
+  return value;
+}
+
 export async function loadAccess(supabase: SupabaseClient, userId: string): Promise<Access> {
+  // Só conta a assinatura do ambiente em uso: assinatura de teste não libera acesso em produção.
+  const env = await currentMpEnvironment();
   const [{ data: subscription }, { data: activation, error }] = await Promise.all([
     supabase
       .from("subscriptions")
       .select("status")
       .eq("user_id", userId)
+      .eq("environment", env)
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle<{ status: string }>(),

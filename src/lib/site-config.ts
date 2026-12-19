@@ -1,6 +1,6 @@
 import "server-only";
 import { isAdminProfile, type AdminAuthorizationProfile } from "@/lib/authorization";
-import { siteUrl } from "@/lib/env";
+import { resolveMpEnvironment, siteUrl, type MpEnvironment } from "@/lib/env";
 import { loadAllSettings } from "@/lib/runtime";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
 
@@ -42,4 +42,10 @@ export function lighten(hex: string, amount = 0.22) {
     return Math.round(c + (255 - c) * amount);
   };
   return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Ambiente do Mercado Pago em uso (painel, ou produção forçada pela variável do servidor). */
+export async function activeMpEnvironment(): Promise<MpEnvironment> {
+  const { billing } = await siteSettings();
+  return resolveMpEnvironment(billing.environment);
 }
