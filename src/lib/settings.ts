@@ -86,6 +86,34 @@ export const settingsSchemas = {
     /** Libera a criação de cobranças (checkout) pelo painel. A variável BILLING_ENABLED=true também libera. */
     enabled: z.boolean().default(false),
   }),
+  /** Configurações gerais do site. */
+  general: z.object({
+    /** Endereço público do site (https://...). Vazio = o endereço definido no servidor. */
+    site_url: z
+      .string()
+      .trim()
+      .max(200)
+      .refine((v) => v === "" || /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(v), "Use só o endereço, começando com https://")
+      .default(""),
+    support_email: z
+      .string()
+      .trim()
+      .max(200)
+      .refine((v) => v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail inválido")
+      .default(""),
+  }),
+  /** Cor de destaque do site (botões, detalhes e ícones dourados). */
+  appearance: z.object({
+    accent: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use uma cor no formato #RRGGBB").default("#b9965b"),
+  }),
+  security: z.object({
+    /** Modo manutenção: o workspace fica fechado para quem não é administrador. */
+    maintenance: z.boolean().default(false),
+    maintenance_message: z.string().trim().max(300).default(""),
+    /** Novos cadastros. Quando fechado, contas criadas depois do fechamento não entram no workspace. */
+    signup_open: z.boolean().default(true),
+    signup_closed_at: z.string().nullable().default(null),
+  }),
   legal: z.object({
     provider: z.enum(["", "oficial", "lic"]),
     contract: z.enum(["nc", "neg", "at"]),
@@ -121,6 +149,9 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   billing: { enabled: false },
   trial: { days: 3, ai_requests: null, documents: null, petitions: null, max_tokens: null, on_expire: "block" },
+  general: { site_url: "", support_email: "" },
+  appearance: { accent: "#b9965b" },
+  security: { maintenance: false, maintenance_message: "", signup_open: true, signup_closed_at: null },
   legal: {
     provider: "",
     contract: "nc",

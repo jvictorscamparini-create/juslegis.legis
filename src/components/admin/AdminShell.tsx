@@ -9,14 +9,14 @@ import { soonMessage, ToastProvider, useToast } from "@/components/Toast";
 type Item = { label: string; icon: IconName; href?: string };
 
 const GROUPS: [string, Item[]][] = [
-  ["VISÃO GERAL", [{ label: "Dashboard", icon: "home", href: "/admin" }, { label: "Monitoramento", icon: "act" }]],
+  ["VISÃO GERAL", [{ label: "Dashboard", icon: "home", href: "/admin" }, { label: "Monitoramento", icon: "act", href: "/admin/monitoramento" }]],
   [
     "INTELIGÊNCIA ARTIFICIAL",
     [
       { label: "Modelos de IA", icon: "cpu", href: "/admin/ia?tab=modelo" },
       { label: "Configurações", icon: "cog", href: "/admin/ia?tab=limites" },
       { label: "Prompts", icon: "term", href: "/admin/ia?tab=prompts" },
-      { label: "Consumo e custos", icon: "bar" },
+      { label: "Consumo e custos", icon: "bar", href: "/admin/consumo" },
     ],
   ],
   [
@@ -34,7 +34,7 @@ const GROUPS: [string, Item[]][] = [
     "GESTÃO",
     [
       { label: "Usuários", icon: "users", href: "/admin/usuarios" },
-      { label: "Permissões", icon: "key" },
+      { label: "Permissões", icon: "key", href: "/admin/permissoes" },
       { label: "Plano padrão", icon: "tag", href: "/admin/plano?tab=planos" },
       { label: "Assinaturas", icon: "card", href: "/admin/mercado-pago?tab=assinaturas" },
       { label: "Teste gratuito", icon: "clock", href: "/admin/plano?tab=trial" },
@@ -44,10 +44,10 @@ const GROUPS: [string, Item[]][] = [
     "SISTEMA",
     [
       { label: "Funcionalidades", icon: "tog", href: "/admin/ia?tab=recursos" },
-      { label: "Aparência", icon: "pal" },
-      { label: "Segurança", icon: "shield" },
+      { label: "Aparência", icon: "pal", href: "/admin/aparencia" },
+      { label: "Segurança", icon: "shield", href: "/admin/seguranca" },
       { label: "Logs", icon: "doc", href: "/admin/logs" },
-      { label: "Configurações gerais", icon: "cog" },
+      { label: "Configurações gerais", icon: "cog", href: "/admin/configuracoes" },
     ],
   ],
 ];

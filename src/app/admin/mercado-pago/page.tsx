@@ -2,13 +2,14 @@ import { DataTable, ReadOnlyField, Section, Tabs, TestCard } from "@/components/
 import { loadLastChecks, loadSettingsFor, loadSecretsPresent, statusLabel } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/auth";
 import { isBillingEnabled, mpEnvironment } from "@/lib/env";
+import { publicSiteUrl } from "@/lib/site-config";
 import SyncPlanButton from "./SyncPlanButton";
 import BillingForm from "./BillingForm";
 import ExportCsvButton from "@/components/admin/ExportCsvButton";
 
 const TABS: [string, string][] = [["planos", "Plano e conta"], ["assinaturas", "Assinaturas"], ["cobrancas", "Cobranças"], ["webhooks", "Webhooks"], ["ambiente", "Ambiente"]];
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const when = (d: string | null) => (d ? new Date(d).toLocaleString("pt-BR") : "—");
+const when = (d: string | null) => (d ? new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
 
 export default async function MercadoPagoPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab = "planos" } = await searchParams;
@@ -74,10 +75,10 @@ export default async function MercadoPagoPage({ searchParams }: { searchParams: 
     );
   } else if (tab === "webhooks") {
     const { data } = await supabase.from("webhook_events").select("type,event_key,result,signature_valid,created_at").order("created_at", { ascending: false }).limit(50);
-    const site = process.env.NEXT_PUBLIC_SITE_URL;
+    const site = await publicSiteUrl();
     body = (
       <>
-        <Section title="Endpoint de webhooks" desc="Cadastre esta URL no painel de Webhooks do Mercado Pago (eventos: pagamentos e assinaturas).">
+        <Section title="Endpoint de webhooks" desc="Cadastre esta URL no painel de Webhooks do Mercado Pago (eventos: pagamentos e assinaturas). O endereço do site é definido em Configurações gerais.">
           <div className="grid-auto">
             <ReadOnlyField label="URL do endpoint" value={site ? `${site.replace(/\/$/, "")}/api/webhooks/mercadopago` : "Defina NEXT_PUBLIC_SITE_URL"} />
             <ReadOnlyField label="Segredo de assinatura" value={sp.mpWebhook ? "Definido no servidor — não exibido" : "Não definido — informe em Integrações e APIs"} />

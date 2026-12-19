@@ -114,7 +114,7 @@ export default async function AdminDashboard() {
           audit.data.map((a, i) => (
             <div key={i} className="row" style={{ fontSize: 13 }}>
               <span style={{ flex: 1 }}>{a.action}{a.target ? ` · ${a.target}` : ""}</span>
-              <span style={{ color: "var(--muted)", fontSize: 12 }}>{new Date(a.created_at).toLocaleString("pt-BR")}</span>
+              <span style={{ color: "var(--muted)", fontSize: 12 }}>{new Date(a.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
             </div>
           ))
         ) : (

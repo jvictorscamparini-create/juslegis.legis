@@ -28,7 +28,7 @@ export default async function IaPage({ searchParams }: { searchParams: Promise<{
           <Section title="Prompts de sistema versionados" desc="Cada alteração gera uma nova versão com registro no log. O prompt ativo substitui a instrução padrão da IA.">
             <DataTable
               cols={["Nome", "Versão", "Estado", "Criado em"]}
-              rows={(prompts ?? []).map((p) => [p.name, `v${p.version}`, p.active ? <span key="a" className="tag tag-ok">Ativo</span> : "Inativo", new Date(p.created_at).toLocaleString("pt-BR")])}
+              rows={(prompts ?? []).map((p) => [p.name, `v${p.version}`, p.active ? <span key="a" className="tag tag-ok">Ativo</span> : "Inativo", new Date(p.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })])}
               empty="Nenhum prompt criado. A instrução padrão da JusLegis está em uso."
             />
           </Section>
