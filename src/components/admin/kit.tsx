@@ -143,7 +143,7 @@ export function useConnectionTest(service: string, initial: CheckInfo) {
 export function formatCheck(c: CheckInfo) {
   if (!c) return "Última verificação: nunca";
   const d = new Date(c.at);
-  return `Última verificação: ${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} (${c.ok ? "sucesso" : "falhou"})`;
+  return `Última verificação: ${d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })} (${c.ok ? "sucesso" : "falhou"})`;
 }
 
 export function TestButton({ service, initial, label = "Testar conexão" }: { service: string; initial: CheckInfo; label?: string }) {

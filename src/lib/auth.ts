@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { isAdminProfile } from "@/lib/authorization";
+import { workspaceGate } from "@/lib/site-config";
 
 export { isAdminProfile } from "@/lib/authorization";
 
@@ -37,6 +38,9 @@ export async function requireUser(): Promise<SessionContext> {
   const ctx = await getSessionContext();
   if (!ctx) redirect("/login");
   if (ctx.profile?.status === "blocked") redirect("/acesso-negado?motivo=bloqueado");
+  const gate = await workspaceGate(ctx.profile);
+  if (gate === "manutencao") redirect("/manutencao");
+  if (gate === "cadastros") redirect("/acesso-negado?motivo=cadastros");
   return ctx;
 }
 
@@ -56,6 +60,9 @@ export async function apiRequireUser(): Promise<ApiResult> {
   const ctx = await getSessionContext();
   if (!ctx) return { ok: false, response: jsonError(401, "Sessão expirada. Entre novamente.") };
   if (ctx.profile?.status === "blocked") return { ok: false, response: jsonError(403, "Conta bloqueada.") };
+  const gate = await workspaceGate(ctx.profile);
+  if (gate === "manutencao") return { ok: false, response: jsonError(503, "O JusLegis está em manutenção. Tente novamente em breve.") };
+  if (gate === "cadastros") return { ok: false, response: jsonError(403, "Novos cadastros estão fechados no momento.") };
   return { ok: true, ctx };
 }
 

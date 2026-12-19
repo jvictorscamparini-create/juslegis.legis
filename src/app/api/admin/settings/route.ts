@@ -29,6 +29,13 @@ export async function PUT(request: Request) {
   if (key === "plan" && value && typeof value === "object") {
     value = { ...value, mp_plan_id: (current?.value as { mp_plan_id?: string | null } | undefined)?.mp_plan_id ?? null };
   }
+  // O momento em que os cadastros foram fechados é marcado pelo servidor.
+  if (key === "security" && value && typeof value === "object") {
+    const before = (current?.value ?? {}) as { signup_open?: boolean; signup_closed_at?: string | null };
+    const open = (value as { signup_open?: boolean }).signup_open !== false;
+    const closedAt = open ? null : before.signup_open === false && before.signup_closed_at ? before.signup_closed_at : new Date().toISOString();
+    value = { ...value, signup_closed_at: closedAt };
+  }
   const parsed = parseSetting(key, value);
   if (!parsed.success) {
     return jsonError(422, "Valores inválidos.", { issues: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) });

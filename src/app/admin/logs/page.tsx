@@ -9,7 +9,7 @@ export default async function LogsPage() {
   const email = Object.fromEntries((actors ?? []).map((a) => [a.id, a.email]));
 
   const rawRows = (data ?? []).map((r) => ({
-    date: new Date(r.created_at).toLocaleString("pt-BR"),
+    date: new Date(r.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
     admin: email[r.actor_id] ?? "—",
     action: r.action,
     target: r.target ?? "—",

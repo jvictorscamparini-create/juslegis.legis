@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { apiRequireUser, jsonError } from "@/lib/auth";
-import { isBillingEnabled, mpEnvironment, siteUrl } from "@/lib/env";
+import { isBillingEnabled, mpEnvironment } from "@/lib/env";
+import { publicSiteUrl } from "@/lib/site-config";
 import { mpRequest, type MpPreapproval } from "@/lib/mercadopago";
 import { loadAllSettings } from "@/lib/runtime";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -44,7 +45,7 @@ export async function POST() {
       external_reference: user.id,
       payer_email: user.email,
       auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.price_brl, currency_id: "BRL" },
-      back_url: `${siteUrl()}/app/assinatura`,
+      back_url: `${await publicSiteUrl()}/app/assinatura`,
       status: "pending",
     },
   });

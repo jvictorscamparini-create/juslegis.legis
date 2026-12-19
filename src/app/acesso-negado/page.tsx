@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { siteSettings } from "@/lib/site-config";
 
 export const metadata = { title: "Acesso negado — JusLegis" };
 
 export default async function AccessDenied({ searchParams }: { searchParams: Promise<{ motivo?: string }> }) {
   const { motivo } = await searchParams;
   const blocked = motivo === "bloqueado";
+  const closed = motivo === "cadastros";
+  const { general } = await siteSettings();
+  const contact = general.support_email ? ` Contato: ${general.support_email}.` : "";
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
       <div
@@ -31,10 +35,12 @@ export default async function AccessDenied({ searchParams }: { searchParams: Pro
         </h1>
         <p style={{ margin: 0, fontSize: 14, color: "var(--muted)", lineHeight: 1.6 }}>
           {blocked
-            ? "Sua conta está bloqueada. Entre em contato com o suporte da JusLegis."
-            : "Sua conta não tem permissão para acessar a área administrativa. Se você é advogado, use o seu workspace."}
+            ? `Sua conta está bloqueada. Entre em contato com o suporte da JusLegis.${contact}`
+            : closed
+              ? `Os novos cadastros estão fechados no momento. Sua conta foi criada, mas ainda não tem acesso.${contact}`
+              : "Sua conta não tem permissão para acessar a área administrativa. Se você é advogado, use o seu workspace."}
         </p>
-        {!blocked && (
+        {!blocked && !closed && (
           <Link href="/app" className="btn btn-dark" style={{ padding: "12px 22px", fontSize: 14 }}>
             Ir para meu workspace
           </Link>

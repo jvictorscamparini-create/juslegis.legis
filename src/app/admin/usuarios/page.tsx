@@ -21,7 +21,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     <>
       <div>
         <h1 className="h-page">Usuários</h1>
-        <p className="sub">Contas, acesso, plano e consumo. Para promover um Administrador Geral, use supabase/promote-admin.sql.</p>
+        <p className="sub">Contas, acesso, plano e consumo. Para dar ou tirar o papel de administrador, use Permissões.</p>
       </div>
       <Section>
         <form style={{ display: "flex", gap: 10 }}>
@@ -32,7 +32,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           cols={["E-mail", "Cadastro", "Situação", "Assinatura", "Consumo de IA (tokens)", ""]}
           rows={(data ?? []).map((p) => [
             <span key="e">{p.email}{p.role === "admin" && <span className="tag tag-outline" style={{ marginLeft: 8 }}>Admin</span>}</span>,
-            new Date(p.created_at).toLocaleDateString("pt-BR"),
+            new Date(p.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }),
             p.status === "active" ? "Ativo" : "Bloqueado",
             subOf.get(p.id) ?? "Teste gratuito / sem assinatura",
             (tokens.get(p.id) ?? 0).toLocaleString("pt-BR"),

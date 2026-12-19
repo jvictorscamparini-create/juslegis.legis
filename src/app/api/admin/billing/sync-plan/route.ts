@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRequireAdmin, jsonError } from "@/lib/auth";
-import { isBillingEnabled, mpEnvironment, siteUrl } from "@/lib/env";
+import { isBillingEnabled, mpEnvironment } from "@/lib/env";
+import { publicSiteUrl } from "@/lib/site-config";
 import { mpRequest } from "@/lib/mercadopago";
 import { mergeSettings } from "@/lib/settings";
 
@@ -25,7 +26,7 @@ export async function POST() {
   const body = {
     reason: "JusLegis — Assinatura mensal",
     auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.price_brl, currency_id: "BRL" },
-    back_url: `${siteUrl()}/app/assinatura`,
+    back_url: `${await publicSiteUrl()}/app/assinatura`,
   };
   const res = plan.mp_plan_id
     ? await mpRequest<{ id: string }>(env, `/preapproval_plan/${plan.mp_plan_id}`, { method: "PUT", body })
