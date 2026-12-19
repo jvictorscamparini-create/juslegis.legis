@@ -2,6 +2,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { oauthProviderStatus } from "@/lib/auth-flow";
 import { postLoginPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/icons";
+import { siteSettings } from "@/lib/site-config";
 import LoginForm from "./LoginForm";
 
 export const metadata = { title: "Entrar — JusLegis" };
@@ -11,8 +12,9 @@ const ERRORS: Record<string, string> = {
   oauth: "Não foi possível concluir o acesso por este link. Se você confirmou o e-mail, entre com seu e-mail e senha.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; next?: string; recovery?: string }> }) {
-  const { erro, next, recovery } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; next?: string; recovery?: string; modo?: string }> }) {
+  const { erro, next, recovery, modo } = await searchParams;
+  const { security } = await siteSettings();
   const configured = isSupabaseConfigured();
   const safeNext = postLoginPath(next);
   // Estado real do Google no Supabase, lido no servidor: o botão não depende só de existir na tela.
@@ -47,7 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
       <div style={{ background: "var(--paper)", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px 24px" }}>
-        <LoginForm configured={configured} googleStatus={googleStatus} initialError={erro ? ERRORS[erro] ?? null : null} next={safeNext} recovery={recovery === "1"} />
+        <LoginForm configured={configured} googleStatus={googleStatus} initialError={erro ? ERRORS[erro] ?? null : null} next={safeNext} recovery={recovery === "1"} signupOpen={security.signup_open} startInSignup={modo === "cadastro" && security.signup_open} />
       </div>
     </div>
   );
