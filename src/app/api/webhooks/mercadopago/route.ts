@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { mpEnvironment } from "@/lib/env";
+import { webhookEnvironment } from "@/lib/billing-env";
+import { activeMpEnvironment } from "@/lib/site-config";
 import { getMpWebhookSecret } from "@/lib/secrets";
 import {
   mpRequest,
@@ -14,17 +15,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * Webhook do Mercado Pago.
  * Regras: assinatura validada no servidor, idempotência por evento, status sempre reconsultado na API
  * (o corpo do evento nunca é usado para liberar acesso) e registro de todos os eventos aceitos.
+ * Aceita avisos de teste e de produção; cada um é conferido com as credenciais do próprio ambiente.
  */
 export async function POST(request: Request) {
   const secret = await getMpWebhookSecret();
   const admin = createAdminClient();
   if (!secret || !admin) return NextResponse.json({ error: "Webhook não configurado." }, { status: 503 });
-  if (mpEnvironment() !== "test") {
-    return NextResponse.json({ error: "Este deploy só processa webhooks de teste." }, { status: 503 });
-  }
-
   const url = new URL(request.url);
-  const payload = (await request.json().catch(() => ({}))) as { type?: string; action?: string; data?: { id?: string | number } };
+  const payload = (await request.json().catch(() => ({}))) as { type?: string; action?: string; live_mode?: unknown; data?: { id?: string | number } };
   const dataId = url.searchParams.get("data.id") ?? (payload.data?.id != null ? String(payload.data.id) : null);
   const type = url.searchParams.get("type") ?? payload.type ?? null;
   const requestId = request.headers.get("x-request-id");
@@ -46,7 +44,8 @@ export async function POST(request: Request) {
     .single();
   if (dup) return NextResponse.json({ ok: true, duplicate: true });
 
-  const env = mpEnvironment();
+  // O status é sempre reconsultado no ambiente de onde o aviso veio (teste ou produção).
+  const env = webhookEnvironment(payload, await activeMpEnvironment());
   let result = "ignorado";
 
   if (type === "subscription_preapproval") {

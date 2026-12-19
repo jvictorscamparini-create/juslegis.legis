@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { apiRequireUser, jsonError } from "@/lib/auth";
-import { isBillingEnabled, mpEnvironment } from "@/lib/env";
+import { isBillingEnabled, resolveMpEnvironment } from "@/lib/env";
 import { publicSiteUrl } from "@/lib/site-config";
 import { mpRequest, type MpPreapproval } from "@/lib/mercadopago";
 import { loadAllSettings } from "@/lib/runtime";
@@ -22,9 +22,6 @@ export async function POST() {
   if (!isBillingEnabled(settings.billing.enabled)) {
     return jsonError(503, "O checkout seguro do Mercado Pago ainda não está habilitado. Nenhuma cobrança foi iniciada.");
   }
-  if (mpEnvironment() !== "test") {
-    return jsonError(503, "Este deploy só permite checkout com credenciais de teste.");
-  }
   const plan = settings.plan;
   if (!plan.available || !plan.price_brl) return jsonError(409, "O plano ainda não está disponível para novas assinaturas.");
 
@@ -36,7 +33,7 @@ export async function POST() {
     .maybeSingle();
   if (existing) return jsonError(409, "Você já possui uma assinatura ativa.");
 
-  const env = mpEnvironment();
+  const env = resolveMpEnvironment(settings.billing.environment);
   const res = await mpRequest<MpPreapproval>(env, "/preapproval", {
     method: "POST",
     idempotencyKey: randomUUID(),

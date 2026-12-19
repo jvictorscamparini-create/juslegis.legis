@@ -1,7 +1,7 @@
 import { ReadOnlyField, Section } from "@/components/admin/kit";
 import { loadSettingsFor } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/auth";
-import { isBillingEnabled, mpEnvironment, siteUrl } from "@/lib/env";
+import { isBillingEnabled, resolveMpEnvironment, siteUrl } from "@/lib/env";
 import GeneralForm from "./GeneralForm";
 
 export default async function GeneralSettingsPage() {
@@ -19,7 +19,7 @@ export default async function GeneralSettingsPage() {
         <div className="grid-auto">
           <ReadOnlyField label="Endereço em uso" value={current} />
           <ReadOnlyField label="Endereço dos avisos do Mercado Pago" value={`${current}/api/webhooks/mercadopago`} />
-          <ReadOnlyField label="Ambiente do Mercado Pago" value={mpEnvironment() === "prod" ? "Produção (dinheiro de verdade)" : "Teste"} />
+          <ReadOnlyField label="Ambiente do Mercado Pago" value={resolveMpEnvironment(s.billing.environment) === "prod" ? "Produção (dinheiro de verdade)" : "Teste"} />
           <ReadOnlyField label="Cobranças" value={isBillingEnabled(s.billing.enabled) ? "Ligadas" : "Desligadas"} />
         </div>
       </Section>

@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { isBillingEnabled, mpEnvironment } from "@/lib/env";
+import { isBillingEnabled } from "@/lib/env";
 import { loadAccess, loadAllSettings, loadPublicSettings } from "@/lib/runtime";
 import SubscribeButton from "./SubscribeButton";
 import CancelSubscriptionButton from "./CancelSubscriptionButton";
@@ -76,10 +76,10 @@ export default async function SubscriptionPage() {
             <h2 className="h-card">Cancelamento</h2>
             <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
               {access.kind === "subscription"
-                ? "O cancelamento automático está disponível apenas para assinaturas de teste; uma assinatura de produção não será alterada por este ambiente."
+                ? "Você pode cancelar quando quiser. O cancelamento é confirmado no Mercado Pago e não há novas cobranças depois dele."
                 : "Disponível quando houver uma assinatura ativa."}
             </div>
-            <CancelSubscriptionButton available={sub?.status === "authorized" && sub.environment === "test" && mpEnvironment() === "test"} />
+            <CancelSubscriptionButton available={sub?.status === "authorized"} />
           </section>
         </div>
       </div>
