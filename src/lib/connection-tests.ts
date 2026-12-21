@@ -61,7 +61,12 @@ export async function testAi(config: Settings["ai_model"], fetchImpl: typeof fet
   });
   return result.ok
     ? { ok: true, detail: `${label} respondeu usando o modelo "${result.model}".` }
-    : { ok: false, detail: result.message };
+    : {
+        ok: false,
+        detail: result.providerStatus
+          ? `${result.message} Resposta do fornecedor: HTTP ${result.providerStatus}${result.providerMessage ? ` (${result.providerMessage})` : ""}.`
+          : result.message,
+      };
 }
 
 /** Compatibilidade com o teste antigo, só OpenAI. */

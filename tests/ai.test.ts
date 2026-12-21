@@ -22,6 +22,10 @@ describe("generate (OpenAI)", () => {
     vi.stubEnv("OPENAI_API_KEY", "k");
     expect(await generate({ config: cfg, input, fetchImpl: reply(401, {}) })).toMatchObject({ code: "auth" });
     expect(await generate({ config: cfg, input, fetchImpl: reply(429, {}) })).toMatchObject({ code: "quota" });
+    expect(await generate({ config: cfg, input, fetchImpl: reply(402, { error: { message: "Insufficient credits" } }) })).toMatchObject({ code: "quota", providerStatus: 402, providerMessage: "Insufficient credits" });
+    const t = await testOpenAIResponses("a", reply(401, { error: { message: "User not found." } }));
+    expect(t).toMatchObject({ ok: false });
+    expect(t.detail).toContain("HTTP 401 (User not found.)");
     const ok = await generate({
       config: cfg,
       input,

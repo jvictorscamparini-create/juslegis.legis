@@ -29,4 +29,12 @@ describe("checkAiAllowed", () => {
     const tr = { ...s, trial: { ...s.trial, ai_requests: 3 } };
     expect(checkAiAllowed({ feature: "assistant", settings: tr, access: trial, usage: { ...EMPTY_USAGE, aiRequestsTotal: 3 } })).toMatch(/teste gratuito/);
   });
+  it("administrador usa a IA sem teste nem assinatura, mas respeita os limites por pessoa e os módulos", () => {
+    const admin = { kind: "admin" as const, trialEndsAt: new Date(0) };
+    const tr = { ...s, trial: { ...s.trial, ai_requests: 1, max_tokens: 10 } };
+    expect(checkAiAllowed({ feature: "assistant", settings: tr, access: admin, usage: { ...EMPTY_USAGE, aiRequestsTotal: 5, tokensTotal: 999 } })).toBeNull();
+    const lim = { ...s, ai_limits: { ...s.ai_limits, tokens_user_day: 100 } };
+    expect(checkAiAllowed({ feature: "assistant", settings: lim, access: admin, usage: { ...EMPTY_USAGE, tokensToday: 100 } })).toMatch(/diário/);
+    expect(checkAiAllowed({ feature: "petitions", settings: { ...s, features: { ...s.features, petitions: false } }, access: admin, usage: EMPTY_USAGE })).toMatch(/desativado/);
+  });
 });

@@ -2,7 +2,8 @@ import type { Settings } from "@/lib/settings";
 
 // Regras puras de acesso (teste gratuito, assinatura e limites). Sem I/O, para poderem ser testadas.
 
-export type AccessKind = "subscription" | "trial" | "expired";
+// "admin": conta de administrador ativa; usa a IA sem teste gratuito nem assinatura (só valem os limites por pessoa).
+export type AccessKind = "admin" | "subscription" | "trial" | "expired";
 
 export type Access = { kind: AccessKind; trialEndsAt: Date };
 
@@ -51,6 +52,12 @@ export function checkAiAllowed(params: {
 }): string | null {
   const { feature, settings, access, usage } = params;
   if (!settings.features[feature]) return "Este módulo está desativado pelo administrador.";
+  if (access.kind === "admin") {
+    const limits = settings.ai_limits;
+    if (limits.tokens_user_day && usage.tokensToday >= limits.tokens_user_day) return "Limite diário de uso da IA atingido.";
+    if (limits.tokens_user_month && usage.tokensMonth >= limits.tokens_user_month) return "Limite mensal de uso da IA atingido.";
+    return null;
+  }
   if (access.kind === "expired") return "Seu teste gratuito terminou. Assine o plano para continuar usando a IA.";
   if (access.kind === "subscription" && !settings.plan.features[feature]) return "Este módulo não está incluído no plano.";
 

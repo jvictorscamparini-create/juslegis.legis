@@ -4,7 +4,7 @@ import { loadAccess } from "@/lib/runtime";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_LABEL = { subscription: "Assinatura ativa", trial: "Teste gratuito", expired: "Teste encerrado" } as const;
+const PLAN_LABEL = { admin: "Administrador", subscription: "Assinatura ativa", trial: "Teste gratuito", expired: "Teste encerrado" } as const;
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, profile } = await requireUser();
