@@ -10,6 +10,16 @@ const SERVICES: [string, string, string][] = [
   ["mp_prod", "Mercado Pago (produção)", "/admin/apis?tab=mp"],
   ["supabase", "Banco de dados", "/admin/apis?tab=sb"],
 ];
+const ERROR_LABEL: Record<string, string> = {
+  blocked: "Bloqueado por regra de acesso (teste, plano ou limite)",
+  not_configured: "IA não configurada",
+  no_model: "Modelo de IA não escolhido",
+  auth: "Chave da IA recusada",
+  model: "Modelo de IA indisponível",
+  quota: "Crédito ou cota da IA esgotados",
+  upstream: "Erro no serviço de IA",
+  network: "Falha de conexão com a IA",
+};
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600 * 1000).toISOString();
 const when = (d: string) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
@@ -55,7 +65,8 @@ export default async function MonitoringPage() {
           <div className="field">Respostas<b style={{ fontSize: 22 }}>{answers.count ?? 0}</b></div>
           <div className="field">Com erro<b style={{ fontSize: 22, color: (errors.count ?? 0) > 0 ? "var(--red)" : undefined }}>{errors.count ?? 0}</b></div>
         </div>
-        <DataTable cols={["Quando", "Motivo do erro"]} rows={(lastErrors ?? []).map((e) => [when(e.created_at), e.error_code ?? "—"])} empty="Nenhum erro recente." />
+        <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Os cinco erros mais recentes, de qualquer data.</div>
+        <DataTable cols={["Quando", "Motivo do erro"]} rows={(lastErrors ?? []).map((e) => [when(e.created_at), e.error_code ? (ERROR_LABEL[e.error_code] ?? e.error_code) : "—"])} empty="Nenhum erro registrado." />
       </Section>
       <Section title="Avisos recebidos do Mercado Pago" desc="Os 10 mais recentes. O histórico completo está em Mercado Pago > Webhooks.">
         <DataTable

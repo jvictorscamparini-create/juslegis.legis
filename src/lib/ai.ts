@@ -19,7 +19,7 @@ export type AiErrorCode = "not_configured" | "no_model" | "auth" | "model" | "qu
 
 export type AiResult =
   | { ok: true; text: string; model: string; inputTokens: number; outputTokens: number }
-  | { ok: false; code: AiErrorCode; message: string };
+  | { ok: false; code: AiErrorCode; message: string; providerStatus?: number; providerMessage?: string };
 
 export const DEFAULT_INSTRUCTIONS =
   "Você é o assistente jurídico da JusLegis, apoiando advogados brasileiros. Responda em português do Brasil, " +
@@ -256,13 +256,19 @@ async function postCall(call: ProviderCall, provider: AiProvider, fetchImpl: typ
   } catch {
     return { ok: false, result: aiError("network", provider) };
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: { code?: string; status?: string; type?: string } | null };
+  const data = (await res.json().catch(() => ({}))) as { error?: { code?: string | number; status?: string; type?: string; message?: string } | null };
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) return { ok: false, result: aiError("auth", provider) };
-    if (res.status === 404 || data.error?.code === "model_not_found" || data.error?.type === "not_found_error") return { ok: false, result: aiError("model", provider) };
-    if (res.status === 429) return { ok: false, result: aiError("quota", provider) };
-    if (res.status === 400 && provider === "google" && data.error?.status === "INVALID_ARGUMENT" && /API key/i.test(JSON.stringify(data))) return { ok: false, result: aiError("auth", provider) };
-    return { ok: false, result: aiError("upstream", provider) };
+    // Guarda o motivo dado pelo fornecedor (sem a chave) para o teste de conexão do painel explicar a falha.
+    const withReason = (r: AiResult): Posted => ({
+      ok: false,
+      result: r.ok ? r : { ...r, providerStatus: res.status, providerMessage: typeof data.error?.message === "string" ? data.error.message.slice(0, 200) : undefined },
+    });
+    if (res.status === 401 || res.status === 403) return withReason(aiError("auth", provider));
+    if (res.status === 404 || data.error?.code === "model_not_found" || data.error?.type === "not_found_error") return withReason(aiError("model", provider));
+    // 402 = sem crédito no fornecedor (OpenRouter e outros); 429 = limite de uso.
+    if (res.status === 402 || res.status === 429) return withReason(aiError("quota", provider));
+    if (res.status === 400 && provider === "google" && data.error?.status === "INVALID_ARGUMENT" && /API key/i.test(JSON.stringify(data))) return withReason(aiError("auth", provider));
+    return withReason(aiError("upstream", provider));
   }
   return { ok: true, data };
 }

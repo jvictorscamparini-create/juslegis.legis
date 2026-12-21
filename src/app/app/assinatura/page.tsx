@@ -18,9 +18,11 @@ export default async function SubscriptionPage() {
 
   const billingOn = isBillingEnabled((await loadAllSettings())?.billing.enabled);
   const price = settings.plan.price_brl;
-  const canSubscribe = billingOn && settings.plan.available && !!price && access.kind !== "subscription";
+  const canSubscribe = billingOn && settings.plan.available && !!price && access.kind !== "subscription" && access.kind !== "admin";
   const situation =
-    access.kind === "subscription"
+    access.kind === "admin"
+      ? "Conta de administrador: acesso liberado sem assinatura."
+      : access.kind === "subscription"
       ? `Assinatura ativa${sub?.next_payment_date ? ` · próxima cobrança em ${new Date(sub.next_payment_date).toLocaleDateString("pt-BR")}` : ""}.`
       : access.kind === "trial"
         ? `Teste gratuito ativo até ${access.trialEndsAt.toLocaleDateString("pt-BR")}. Sem cartão e sem cobrança automática.`
@@ -79,7 +81,7 @@ export default async function SubscriptionPage() {
                 ? "Você pode cancelar quando quiser. O cancelamento é confirmado no Mercado Pago e não há novas cobranças depois dele."
                 : "Disponível quando houver uma assinatura ativa."}
             </div>
-            <CancelSubscriptionButton available={sub?.status === "authorized"} />
+            <CancelSubscriptionButton available={sub?.status === "authorized"} isTest={sub?.environment !== "production"} />
           </section>
         </div>
       </div>

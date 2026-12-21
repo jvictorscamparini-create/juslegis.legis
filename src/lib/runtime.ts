@@ -49,6 +49,9 @@ async function currentMpEnvironment(): Promise<MpEnvironment> {
 
 export async function loadAccess(supabase: SupabaseClient, userId: string): Promise<Access> {
   // Só conta a assinatura do ambiente em uso: assinatura de teste não libera acesso em produção.
+  // Administrador ativo não depende de teste gratuito nem de assinatura para usar o sistema.
+  const { data: profile } = await supabase.from("profiles").select("role,status").eq("id", userId).maybeSingle<{ role: string; status: string }>();
+  if (profile?.role === "admin" && profile.status === "active") return { kind: "admin", trialEndsAt: new Date(0) };
   const env = await currentMpEnvironment();
   const [{ data: subscription }, { data: activation, error }] = await Promise.all([
     supabase
