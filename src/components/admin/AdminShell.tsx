@@ -115,6 +115,9 @@ function Shell({ crumb, children }: { crumb: string; children: React.ReactNode }
           </button>
           <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{crumb}</div>
           <div style={{ flex: 1 }} />
+          <Link href="/app" className="tag tag-outline" style={{ marginRight: 12 }} title="Abrir o JusLegis como um usuário comum vê">
+            Ver como usuário
+          </Link>
           <form action="/auth/signout" method="post">
             <button type="submit" className="btn-link" style={{ marginRight: 8 }}>Sair</button>
           </form>

@@ -130,6 +130,11 @@ function Shell({ user, children }: { user: ShellUser; children: React.ReactNode 
             {TITLES[pathname] ?? "JusLegis"}
           </div>
           <div style={{ flex: 1 }} />
+          {user.isAdmin && (
+            <Link href="/admin" className="tag tag-outline" style={{ marginRight: 4 }} title="Voltar ao painel de administrador">
+              Voltar ao Admin
+            </Link>
+          )}
           <Link href="/app/assinatura" className="tag hide-narrow" style={{ color: "var(--muted-2)" }}>
             {user.planLabel}
           </Link>
