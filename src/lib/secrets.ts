@@ -9,7 +9,8 @@ import { decryptSecret, encryptSecret, parseMasterKey } from "@/lib/secret-crypt
 // Os valores nunca são devolvidos ao navegador: o painel só recebe "definida" e os 4 últimos caracteres.
 
 export const AI_SECRET_NAMES = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "AI_COMPATIBLE_API_KEY"] as const;
-export const SECRET_NAMES = [...AI_SECRET_NAMES, "MP_ACCESS_TOKEN_TEST", "MP_ACCESS_TOKEN_PROD", "MP_WEBHOOK_SECRET"] as const;
+export const INTER_SECRET_NAMES = ["INTER_CLIENT_ID_TEST", "INTER_CLIENT_SECRET_TEST", "INTER_CLIENT_ID_PROD", "INTER_CLIENT_SECRET_PROD"] as const;
+export const SECRET_NAMES = [...AI_SECRET_NAMES, "MP_ACCESS_TOKEN_TEST", "MP_ACCESS_TOKEN_PROD", "MP_WEBHOOK_SECRET", ...INTER_SECRET_NAMES] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 
 export function isSecretName(v: string): v is SecretName {
@@ -67,6 +68,13 @@ export async function getMpAccessToken(env: MpEnvironment) {
   return (await fromPanel(env === "prod" ? "MP_ACCESS_TOKEN_PROD" : "MP_ACCESS_TOKEN_TEST")) ?? envMpToken(env);
 }
 
+/** Client ID e Client Secret da integração do Inter no ambiente pedido (só pelo painel). */
+export async function getInterCredentials(env: MpEnvironment): Promise<{ clientId: string; clientSecret: string } | null> {
+  const suffix = env === "prod" ? "PROD" : "TEST";
+  const [clientId, clientSecret] = await Promise.all([fromPanel(`INTER_CLIENT_ID_${suffix}`), fromPanel(`INTER_CLIENT_SECRET_${suffix}`)]);
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+}
+
 export async function getMpWebhookSecret() {
   return (await fromPanel("MP_WEBHOOK_SECRET")) ?? envMpWebhook();
 }
@@ -87,6 +95,10 @@ export async function secretStatuses(): Promise<Record<SecretName, SecretStatus>
     MP_ACCESS_TOKEN_TEST: !!envMpToken("test"),
     MP_ACCESS_TOKEN_PROD: !!envMpToken("prod"),
     MP_WEBHOOK_SECRET: !!envMpWebhook(),
+    INTER_CLIENT_ID_TEST: false,
+    INTER_CLIENT_SECRET_TEST: false,
+    INTER_CLIENT_ID_PROD: false,
+    INTER_CLIENT_SECRET_PROD: false,
   };
   const out = {} as Record<SecretName, SecretStatus>;
   for (const name of SECRET_NAMES) {

@@ -15,7 +15,7 @@ export default async function PrivacyPage() {
         <li><b>Conta:</b> e-mail e, se você entrar com o Google, nome e foto do perfil Google.</li>
         <li><b>Uso:</b> registros de acesso e consumo da plataforma (por exemplo, quantas consultas foram feitas), para segurança e controle de limites.</li>
         <li><b>Conteúdo:</b> textos e documentos que você envia para gerar petições, análises e pesquisas.</li>
-        <li><b>Pagamento:</b> o pagamento é feito no Mercado Pago. Não recebemos nem guardamos o número do seu cartão; guardamos só o status da assinatura e dos pagamentos.</li>
+        <li><b>Pagamento:</b> o pagamento é feito no Mercado Pago (cartão) ou no Banco Inter (Pix Automático). Não recebemos nem guardamos o número do seu cartão. No Pix Automático, o CPF e o nome de quem paga vão direto para o Inter, que os exige para criar a autorização; aqui guardamos só o status da assinatura e dos pagamentos.</li>
       </ul>
       <h2>2. Para que usamos</h2>
       <ul>
@@ -27,7 +27,7 @@ export default async function PrivacyPage() {
       <ul>
         <li><b>Fornecedores de inteligência artificial</b>, que processam o conteúdo enviado para gerar as respostas.</li>
         <li><b>Supabase</b>, que guarda o banco de dados e as contas, e <b>Cloudflare</b>, que hospeda o site.</li>
-        <li><b>Mercado Pago</b>, para processar os pagamentos.</li>
+        <li><b>Mercado Pago</b> e <b>Banco Inter</b>, para processar os pagamentos.</li>
         <li>Autoridades, quando a lei exigir.</li>
       </ul>
       <p>Alguns desses fornecedores podem tratar dados fora do Brasil, com as garantias previstas na LGPD.</p>

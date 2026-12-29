@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiRequireAdmin, jsonError } from "@/lib/auth";
 import { applyBillingChange } from "@/lib/billing-env";
-import { DEFAULT_SETTINGS, isSettingKey, mergeSettings, parseSetting, type Settings } from "@/lib/settings";
+import { DEFAULT_SETTINGS, isSettingKey, mergeSettings, parseSetting, type BillingProvider, type Settings } from "@/lib/settings";
+import { resolveMpEnvironment } from "@/lib/env";
+import { interMissing } from "@/lib/inter";
 
 const bodySchema = z.object({ key: z.string(), value: z.unknown(), confirm: z.string().max(40).optional() });
 
@@ -60,7 +62,25 @@ export async function PUT(request: Request) {
         .maybeSingle<{ ok: boolean; created_at: string }>();
       lastProdCheckOkAt = check?.ok ? check.created_at : null;
     }
-    const change = applyBillingChange(before, next, { confirm: body.data.confirm, lastProdCheckOkAt });
+    let readyProviders: BillingProvider[] = ["mercadopago"];
+    if (next.provider === "inter" && before.provider !== "inter") {
+      const env = resolveMpEnvironment(before.environment);
+      const [{ data: interRow }, { data: check }] = await Promise.all([
+        supabase.from("admin_settings").select("value").eq("key", "inter").maybeSingle(),
+        supabase
+          .from("integration_checks")
+          .select("ok,created_at")
+          .eq("service", env === "prod" ? "inter_prod" : "inter_test")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle<{ ok: boolean; created_at: string }>(),
+      ]);
+      const interSettings = mergeSettings(interRow ? [{ key: "inter", value: interRow.value }] : []).inter;
+      const missing = await interMissing(env, interSettings, check ? { ok: check.ok, at: check.created_at } : null);
+      if (missing.length) return jsonError(409, `O Inter ainda não está pronto. Falta: ${missing.join("; ")}. Nada foi alterado.`);
+      readyProviders = ["mercadopago", "inter"];
+    }
+    const change = applyBillingChange(before, next, { confirm: body.data.confirm, lastProdCheckOkAt, readyProviders });
     if (!change.ok) return jsonError(change.status, change.message);
     finalValue = change.value;
     if (change.environmentChanged) action = "billing.environment";

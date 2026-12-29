@@ -121,6 +121,12 @@ export const settingsSchemas = {
     /** Quando o ambiente foi trocado pela última vez (marcado pelo servidor). */
     environment_changed_at: z.string().nullable().default(null),
   }),
+  /** Dados da conta do Banco Inter que recebe o Pix Automático. Não são segredos. */
+  inter: z.object({
+    pix_key: z.string().trim().max(77).default(""),
+    agencia: z.string().trim().regex(/^\d{0,5}$/, "Agência: só números").default(""),
+    conta: z.string().trim().regex(/^\d{0,13}$/, "Conta: só números, com o dígito e sem traço").default(""),
+  }),
   /** Configurações gerais do site. */
   general: z.object({
     /** Nome do produto, mostrado em todo o site, nos e-mails da cobrança e nos termos. */
@@ -196,6 +202,7 @@ export const DEFAULT_SETTINGS: Settings = {
     mp_plan_id_prod: null,
     features: allFeatures(["assistant", "petitions", "documents"]),
   },
+  inter: { pix_key: "", agencia: "", conta: "" },
   billing: { provider: "mercadopago", enabled: false, environment: "test", environment_changed_at: null },
   trial: { days: 3, ai_requests: null, documents: null, petitions: null, max_tokens: null, on_expire: "block" },
   general: {

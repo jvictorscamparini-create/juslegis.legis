@@ -14,11 +14,14 @@ export default async function SubscriptionPage() {
   const access = await loadAccess(supabase, user.id);
   const brand = await brandName();
   const [{ data: sub }, { data: payments }] = await Promise.all([
-    supabase.from("subscriptions").select("status,next_payment_date,environment").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("subscriptions").select("status,next_payment_date,environment,provider").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("payments").select("mp_payment_id,amount,status,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(24),
   ]);
 
-  const billingOn = isBillingEnabled((await loadAllSettings())?.billing.enabled);
+  const all = await loadAllSettings();
+  const billingOn = isBillingEnabled(all?.billing.enabled);
+  const provider = all?.billing.provider ?? "mercadopago";
+  const bank = provider === "inter" ? "Pix Automático do Inter" : "checkout seguro do Mercado Pago";
   const price = settings.plan.price_brl;
   const canSubscribe = billingOn && settings.plan.available && !!price && access.kind !== "subscription" && access.kind !== "admin";
   const situation =
@@ -47,13 +50,13 @@ export default async function SubscriptionPage() {
           <div style={{ fontSize: 13.5 }}>
             <b>Preço:</b> {price ? <span>{brl(price)} / mês</span> : <span style={{ color: "var(--muted)" }}>será exibido quando definido pelo administrador</span>}
           </div>
-          <SubscribeButton disabled={!canSubscribe} />
+          <SubscribeButton disabled={!canSubscribe} provider={provider} />
           <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
             {!billingOn
-              ? "O checkout seguro do Mercado Pago ainda não está habilitado. Nenhuma cobrança será feita."
+              ? "As assinaturas ainda não estão abertas. Nenhuma cobrança será feita."
               : !settings.plan.available
                 ? "O plano ainda não está disponível para novas assinaturas."
-                : "O pagamento é feito em checkout seguro do Mercado Pago. O acesso é liberado após a confirmação do pagamento."}
+                : `O pagamento é feito pelo ${bank}. O acesso é liberado após a confirmação do pagamento.`}
           </div>
         </section>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -80,10 +83,10 @@ export default async function SubscriptionPage() {
             <h2 className="h-card">Cancelamento</h2>
             <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
               {access.kind === "subscription"
-                ? "Você pode cancelar quando quiser. O cancelamento é confirmado no Mercado Pago e não há novas cobranças depois dele."
+                ? `Você pode cancelar quando quiser. O cancelamento é confirmado no ${sub?.provider === "inter" ? "Inter" : "Mercado Pago"} e não há novas cobranças depois dele.`
                 : "Disponível quando houver uma assinatura ativa."}
             </div>
-            <CancelSubscriptionButton available={sub?.status === "authorized"} isTest={sub?.environment !== "production"} />
+            <CancelSubscriptionButton available={sub?.status === "authorized"} isTest={sub?.environment !== "prod"} bank={sub?.provider === "inter" ? "Inter" : "Mercado Pago"} />
           </section>
         </div>
       </div>

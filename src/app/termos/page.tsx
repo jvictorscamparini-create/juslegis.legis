@@ -5,7 +5,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Termos de uso" };
 
 export default async function TermsPage() {
-  const { plan } = await siteSettings();
+  const { plan, billing } = await siteSettings();
+  const bank = billing.provider === "inter" ? "Pix Automático do Banco Inter" : "Mercado Pago";
   const c = await companyInfo();
   const contact = c.email;
   const price = plan.price_brl ? plan.price_brl.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "[valor]";
@@ -25,7 +26,7 @@ export default async function TermsPage() {
       <h2>4. Teste gratuito, assinatura e cancelamento</h2>
       <ul>
         <li>Contas novas podem ter um período de teste gratuito, com limites mostrados na própria plataforma.</li>
-        <li>A assinatura mensal custa {price}, cobrada pelo Mercado Pago, com renovação automática a cada mês até o cancelamento.</li>
+        <li>A assinatura mensal custa {price}, cobrada pelo {bank}, com renovação automática a cada mês até o cancelamento.</li>
         <li>Você pode cancelar a qualquer momento na página Assinatura. Depois do cancelamento não há novas cobranças.</li>
         <li>O direito de arrependimento de 7 dias do Código de Defesa do Consumidor, quando aplicável, é respeitado.</li>
       </ul>

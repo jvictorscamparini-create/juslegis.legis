@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRequireUser, jsonError } from "@/lib/auth";
 import { mpRequest, type MpPreapproval } from "@/lib/mercadopago";
+import { cancelInterRec } from "@/lib/inter";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST() {
@@ -10,14 +11,24 @@ export async function POST() {
 
   const { data: subscription } = await supabase
     .from("subscriptions")
-    .select("mp_preapproval_id,environment,status")
+    .select("id,provider,mp_preapproval_id,inter_id_rec,environment,status")
     .eq("user_id", user.id)
     .eq("status", "authorized")
     .order("updated_at", { ascending: false })
     .limit(1)
-    .maybeSingle<{ mp_preapproval_id: string | null; environment: string; status: string }>();
+    .maybeSingle<{ id: string; provider: string; mp_preapproval_id: string | null; inter_id_rec: string | null; environment: string; status: string }>();
+  const env = subscription?.environment === "prod" ? "prod" : "test";
+
+  // Inter: cancela a recorrência do Pix Automático. Nenhuma cobrança nova é criada depois disso.
+  if (subscription?.provider === "inter" && subscription.inter_id_rec) {
+    const res = await cancelInterRec(env, subscription.inter_id_rec);
+    if (!res.ok || res.data.status !== "CANCELADA") return jsonError(502, "O Inter não confirmou o cancelamento.");
+    const admin = createAdminClient();
+    if (!admin) return jsonError(503, "Cancelamento confirmado, mas não foi possível atualizar o registro local.");
+    await admin.from("subscriptions").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", subscription.id);
+    return NextResponse.json({ ok: true });
+  }
   if (!subscription?.mp_preapproval_id) return jsonError(404, "Nenhuma assinatura ativa foi encontrada.");
-  const env = subscription.environment === "prod" ? "prod" : "test";
 
   // Cancela no ambiente em que a assinatura foi criada.
   const result = await mpRequest<MpPreapproval>(env, `/preapproval/${encodeURIComponent(subscription.mp_preapproval_id)}`, {
