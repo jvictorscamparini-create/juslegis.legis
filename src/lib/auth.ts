@@ -61,7 +61,7 @@ export async function apiRequireUser(): Promise<ApiResult> {
   if (!ctx) return { ok: false, response: jsonError(401, "Sessão expirada. Entre novamente.") };
   if (ctx.profile?.status === "blocked") return { ok: false, response: jsonError(403, "Conta bloqueada.") };
   const gate = await workspaceGate(ctx.profile);
-  if (gate === "manutencao") return { ok: false, response: jsonError(503, "O JusLegis está em manutenção. Tente novamente em breve.") };
+  if (gate === "manutencao") return { ok: false, response: jsonError(503, "O site está em manutenção. Tente novamente em breve.") };
   if (gate === "cadastros") return { ok: false, response: jsonError(403, "Novos cadastros estão fechados no momento.") };
   return { ok: true, ctx };
 }

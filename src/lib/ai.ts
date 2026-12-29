@@ -1,6 +1,7 @@
 import "server-only";
 import { getAiKey } from "@/lib/secrets";
-import { AI_PROVIDER_INFO, type AiProvider, type Settings } from "@/lib/settings";
+import { AI_PROVIDER_INFO, DEFAULT_SITE_NAME, type AiProvider, type Settings } from "@/lib/settings";
+import { brandName } from "@/lib/site-config";
 import { McpSession, mcpLabel, type McpServer } from "@/lib/mcp-client";
 
 // Integração com os fornecedores de IA escolhidos no painel: OpenAI (Responses API), Anthropic (Messages API),
@@ -21,8 +22,8 @@ export type AiResult =
   | { ok: true; text: string; model: string; inputTokens: number; outputTokens: number }
   | { ok: false; code: AiErrorCode; message: string; providerStatus?: number; providerMessage?: string };
 
-export const DEFAULT_INSTRUCTIONS =
-  "Você é o assistente jurídico da JusLegis, apoiando advogados brasileiros. Responda em português do Brasil, " +
+export const defaultInstructions = (brand: string) =>
+  `Você é o assistente jurídico do ${brand}, apoiando advogados brasileiros. Responda em português do Brasil, ` +
   "de forma objetiva e técnica. Nunca invente leis, súmulas, julgados ou números de processo: quando não tiver " +
   "certeza de uma fonte, diga isso claramente e indique que a referência precisa ser verificada. " +
   "Todo conteúdo é uma sugestão e deve ser revisado pelo advogado responsável.";
@@ -64,6 +65,8 @@ export function extractOutputText(data: ResponsesApiOutput) {
 type GenOpts = {
   config: Settings["ai_model"];
   instructions?: string;
+  /** Nome do produto, para a instrução padrão e a identificação no OpenRouter. */
+  brand?: string;
   input: AiMessage[];
   fetchImpl?: typeof fetch;
   /** Servidores MCP ativos no painel. A IA pode usar as ferramentas deles (exceto no Google Gemini). */
@@ -106,7 +109,7 @@ function pdfBase64(fileData: string) {
 function openAiResponsesCall(key: string, o: GenOpts): ProviderCall {
   const body: Record<string, unknown> = {
     model: o.config.model,
-    instructions: o.instructions || DEFAULT_INSTRUCTIONS,
+    instructions: o.instructions || defaultInstructions(o.brand ?? DEFAULT_SITE_NAME),
     input: o.input,
     temperature: o.config.temperature,
     store: false,
@@ -135,7 +138,7 @@ function openAiResponsesCall(key: string, o: GenOpts): ProviderCall {
 }
 
 function chatCompletionsCall(key: string, baseUrl: string, o: GenOpts, extraHeaders: Record<string, string> = {}): ProviderCall {
-  const messages: unknown[] = [{ role: "system", content: o.instructions || DEFAULT_INSTRUCTIONS }];
+  const messages: unknown[] = [{ role: "system", content: o.instructions || defaultInstructions(o.brand ?? DEFAULT_SITE_NAME) }];
   for (const m of o.input) {
     if (m.role === "assistant") messages.push({ role: "assistant", content: m.content });
     else
@@ -178,7 +181,7 @@ function anthropicCall(key: string, o: GenOpts): ProviderCall {
   const labels = mcpLabels(servers);
   const body: Record<string, unknown> = {
     model: o.config.model,
-    system: o.instructions || DEFAULT_INSTRUCTIONS,
+    system: o.instructions || defaultInstructions(o.brand ?? DEFAULT_SITE_NAME),
     messages,
     temperature: o.config.temperature,
     max_tokens: o.config.max_output_tokens ?? 4096,
@@ -216,7 +219,7 @@ function geminiCall(key: string, o: GenOpts): ProviderCall {
   return {
     url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(o.config.model)}:generateContent`,
     headers: { "x-goog-api-key": key },
-    body: { systemInstruction: { parts: [{ text: o.instructions || DEFAULT_INSTRUCTIONS }] }, contents, generationConfig },
+    body: { systemInstruction: { parts: [{ text: o.instructions || defaultInstructions(o.brand ?? DEFAULT_SITE_NAME) }] }, contents, generationConfig },
     parse: (raw) => {
       const data = raw as { modelVersion?: string; candidates?: { content?: { parts?: { text?: string }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
       const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("\n");
@@ -234,7 +237,7 @@ function buildCall(key: string, o: GenOpts): ProviderCall | null {
     case "google":
       return geminiCall(key, o);
     case "openrouter":
-      return chatCompletionsCall(key, OPENROUTER_URL, o, { "X-Title": "JusLegis" });
+      return chatCompletionsCall(key, OPENROUTER_URL, o, { "X-Title": o.brand ?? DEFAULT_SITE_NAME });
     case "compatible": {
       const base = compatibleBaseUrl(o.config.base_url);
       return base ? chatCompletionsCall(key, base, o) : null;
@@ -344,7 +347,8 @@ async function chatWithMcpTools(call: ProviderCall, o: GenOpts, provider: AiProv
   return aiError("upstream", provider);
 }
 
-export async function generate(opts: GenOpts): Promise<AiResult> {
+export async function generate(input: GenOpts): Promise<AiResult> {
+  const opts: GenOpts = { ...input, brand: input.brand ?? (await brandName()) };
   const provider = opts.config.provider;
   const key = await getAiKey(provider);
   if (!key) return aiError("not_configured", provider);

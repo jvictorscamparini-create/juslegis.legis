@@ -4,9 +4,10 @@ import { oauthProviderStatus } from "@/lib/auth-flow";
 import { postLoginPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/icons";
 import { siteSettings } from "@/lib/site-config";
+import { DEFAULT_SITE_NAME } from "@/lib/settings";
 import LoginForm from "./LoginForm";
 
-export const metadata = { title: "Entrar — JusLegis" };
+export const metadata = { title: "Entrar" };
 
 const ERRORS: Record<string, string> = {
   config: "Autenticação ainda não configurada no servidor (variáveis do Supabase ausentes).",
@@ -15,7 +16,8 @@ const ERRORS: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; next?: string; recovery?: string; modo?: string }> }) {
   const { erro, next, recovery, modo } = await searchParams;
-  const { security } = await siteSettings();
+  const { security, general } = await siteSettings();
+  const brand = general.site_name || DEFAULT_SITE_NAME;
   const configured = isSupabaseConfigured();
   const safeNext = postLoginPath(next);
   // Estado real do Google no Supabase, lido no servidor: o botão não depende só de existir na tela.
@@ -37,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12 }}>
           <LogoMark size={36} />
           <span className="serif" style={{ fontSize: 28, letterSpacing: ".14em" }}>
-            JUSLEGIS
+            {brand.toUpperCase()}
           </span>
         </div>
         <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 14, maxWidth: 460 }}>

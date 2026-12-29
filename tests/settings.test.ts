@@ -17,3 +17,24 @@ describe("settings", () => {
     expect(parseSetting("plan", { ...DEFAULT_SETTINGS.plan, price_brl: -1 }).success).toBe(false);
   });
 });
+
+describe("nome do site e dados da empresa", () => {
+  it("usa JusLegis enquanto o painel não tiver outro nome", async () => {
+    const { mergeSettings } = await import("@/lib/settings");
+    const s = mergeSettings([{ key: "general", value: { site_url: "https://x.workers.dev", support_email: "" } }]);
+    expect(s.general.site_name).toBe("JusLegis");
+    expect(s.general.company_cnpj).toBe("");
+    expect(s.billing.provider).toBe("mercadopago");
+  });
+
+  it("confere e formata o CNPJ", async () => {
+    const { isValidCnpj, parseSetting } = await import("@/lib/settings");
+    expect(isValidCnpj("11.222.333/0001-81")).toBe(true);
+    expect(isValidCnpj("11222333000180")).toBe(false);
+    expect(isValidCnpj("00000000000000")).toBe(false);
+    const ok = parseSetting("general", { site_name: "Pleito", site_url: "", support_email: "", company_cnpj: "11222333000181" });
+    expect(ok.success && ok.data.company_cnpj).toBe("11.222.333/0001-81");
+    expect(parseSetting("general", { site_name: "Pleito", site_url: "", support_email: "", company_cnpj: "123" }).success).toBe(false);
+    expect(parseSetting("general", { site_name: "P", site_url: "", support_email: "" }).success).toBe(false);
+  });
+});

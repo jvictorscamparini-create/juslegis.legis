@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { apiRequireUser, jsonError } from "@/lib/auth";
 import { isBillingEnabled, resolveMpEnvironment } from "@/lib/env";
-import { publicSiteUrl } from "@/lib/site-config";
+import { brandName, publicSiteUrl } from "@/lib/site-config";
 import { mpRequest, type MpPreapproval } from "@/lib/mercadopago";
 import { loadAllSettings } from "@/lib/runtime";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,6 +22,9 @@ export async function POST() {
   if (!isBillingEnabled(settings.billing.enabled)) {
     return jsonError(503, "O checkout seguro do Mercado Pago ainda não está habilitado. Nenhuma cobrança foi iniciada.");
   }
+  if (settings.billing.provider !== "mercadopago") {
+    return jsonError(503, "A cobrança por este banco ainda não está disponível. Nenhuma cobrança foi iniciada.");
+  }
   const plan = settings.plan;
   if (!plan.available || !plan.price_brl) return jsonError(409, "O plano ainda não está disponível para novas assinaturas.");
 
@@ -38,7 +41,7 @@ export async function POST() {
     method: "POST",
     idempotencyKey: randomUUID(),
     body: {
-      reason: "JusLegis — Assinatura mensal",
+      reason: `${await brandName()} — Assinatura mensal`,
       external_reference: user.id,
       payer_email: user.email,
       auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.price_brl, currency_id: "BRL" },

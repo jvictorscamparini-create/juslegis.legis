@@ -42,7 +42,7 @@ export default async function MonitoringPage() {
     <>
       <div>
         <h1 className="h-page">Monitoramento</h1>
-        <p className="sub">Como estão os serviços ligados ao JusLegis, pelo último teste feito no painel e pelo uso das últimas 24 horas.</p>
+        <p className="sub">Como estão os serviços ligados ao site, pelo último teste feito no painel e pelo uso das últimas 24 horas.</p>
       </div>
       <Section title="Serviços" desc="Resultado do último teste de cada serviço. Para testar de novo, abra o serviço.">
         <DataTable

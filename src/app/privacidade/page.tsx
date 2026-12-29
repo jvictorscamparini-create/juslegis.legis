@@ -1,15 +1,15 @@
-import LegalPage, { COMPANY } from "@/components/legal/LegalPage";
-import { siteSettings } from "@/lib/site-config";
+import LegalPage from "@/components/legal/LegalPage";
+import { companyInfo } from "@/lib/site-config";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Política de privacidade — JusLegis" };
+export const metadata = { title: "Política de privacidade" };
 
 export default async function PrivacyPage() {
-  const { general } = await siteSettings();
-  const contact = general.support_email || "[e-mail de suporte]";
+  const c = await companyInfo();
+  const contact = c.email;
   return (
-    <LegalPage title="Política de privacidade" updated="19/12/2026" draft>
-      <p>Esta política explica como {COMPANY.name}, CNPJ {COMPANY.cnpj}, trata os dados pessoais de quem usa o JusLegis, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
+    <LegalPage title="Política de privacidade" updated="29/12/2026" draft brand={c.brand}>
+      <p>Esta política explica como {c.name}, CNPJ {c.cnpj}, trata os dados pessoais de quem usa o {c.brand}, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
       <h2>1. Dados que coletamos</h2>
       <ul>
         <li><b>Conta:</b> e-mail e, se você entrar com o Google, nome e foto do perfil Google.</li>
@@ -38,7 +38,7 @@ export default async function PrivacyPage() {
       <h2>6. Segurança</h2>
       <p>Usamos conexão segura, controle de acesso por conta e cifra das credenciais guardadas. Nenhum sistema é totalmente imune a falhas; se houver um incidente que possa trazer risco a você, avisaremos.</p>
       <h2>7. Encarregado de dados</h2>
-      <p>Encarregado (DPO): [nome do encarregado], contato {contact}.</p>
+      <p>Encarregado (DPO): {c.dpo}, contato {contact}.</p>
       <h2>8. Mudanças</h2>
       <p>Podemos atualizar esta política. A data da última atualização fica no topo da página.</p>
     </LegalPage>

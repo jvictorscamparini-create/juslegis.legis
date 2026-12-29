@@ -6,9 +6,10 @@ import { planIdField } from "@/lib/billing-env";
 import { publicSiteUrl } from "@/lib/site-config";
 import SyncPlanButton from "./SyncPlanButton";
 import BillingForm from "./BillingForm";
+import BankSection from "./BankSection";
 import ExportCsvButton from "@/components/admin/ExportCsvButton";
 
-const TABS: [string, string][] = [["planos", "Plano e conta"], ["assinaturas", "Assinaturas"], ["cobrancas", "Cobranças"], ["webhooks", "Webhooks"], ["ambiente", "Ambiente"]];
+const TABS: [string, string][] = [["planos", "Banco e plano"], ["assinaturas", "Assinaturas"], ["cobrancas", "Cobranças"], ["webhooks", "Webhooks"], ["ambiente", "Ambiente"]];
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const when = (d: string | null) => (d ? new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
 
@@ -30,6 +31,7 @@ export default async function MercadoPagoPage({ searchParams }: { searchParams: 
   if (tab === "planos") {
     body = (
       <>
+        <BankSection billing={s.billing} mpConnected={!!checks[env === "prod" ? "mp_prod" : "mp_test"]?.ok} />
         <Section title="Conta recebedora" desc="Todas as assinaturas são pagas à única conta empresarial PJ do proprietário. Clientes não configuram gateway, tokens ou webhooks.">
           <div className="grid-auto">
             <ReadOnlyField label="Conta recebedora" value={checks[env === "prod" ? "mp_prod" : "mp_test"]?.ok ? "Conectada (último teste)" : "Não conectada ou não testada"} />
@@ -64,7 +66,7 @@ export default async function MercadoPagoPage({ searchParams }: { searchParams: 
       <Section title="Cobranças" desc="Status confirmado pelo servidor junto ao Mercado Pago.">
         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
           <ExportCsvButton
-            filename="juslegis-cobrancas-mp"
+            filename="cobrancas-mercado-pago"
             headers={["Data", "E-mail", "Valor", "Status", "ID do pagamento"]}
             rows={rawRows.map((r) => [r.date, r.email, r.amount, r.status, r.paymentId])}
           />
@@ -114,8 +116,8 @@ export default async function MercadoPagoPage({ searchParams }: { searchParams: 
   return (
     <>
       <div>
-        <h1 className="h-page">Mercado Pago</h1>
-        <p className="sub">Assinaturas mensais. O acesso só é liberado após a confirmação do pagamento no servidor. Nenhuma transação é simulada.</p>
+        <h1 className="h-page">Cobrança</h1>
+        <p className="sub">Banco das assinaturas, plano e pagamentos. Assinaturas mensais. O acesso só é liberado após a confirmação do pagamento no servidor. Nenhuma transação é simulada.</p>
       </div>
       <Tabs base="/admin/mercado-pago" current={tab} tabs={TABS} />
       {body}

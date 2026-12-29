@@ -16,7 +16,7 @@ export default function SecurityForm({ initial }: { initial: Settings["security"
       />
       <label className="field">
         Mensagem da manutenção
-        <textarea className="input" rows={2} maxLength={300} value={v.maintenance_message} onChange={(e) => setV({ ...v, maintenance_message: e.target.value })} placeholder="Estamos fazendo melhorias no JusLegis. Volte em alguns minutos." style={{ height: "auto", paddingTop: 8 }} />
+        <textarea className="input" rows={2} maxLength={300} value={v.maintenance_message} onChange={(e) => setV({ ...v, maintenance_message: e.target.value })} placeholder="Estamos fazendo melhorias no site. Volte em alguns minutos." style={{ height: "auto", paddingTop: 8 }} />
       </label>
       <ToggleRow
         label="Aceitar novos cadastros"

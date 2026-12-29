@@ -2,6 +2,33 @@ import { z } from "zod";
 
 // Configurações administrativas persistidas em public.admin_settings (uma linha por chave).
 
+/** Nome padrão do produto, usado enquanto o painel não tiver outro. */
+export const DEFAULT_SITE_NAME = "JusLegis";
+
+/** Bancos que podem receber as assinaturas. */
+export const BILLING_PROVIDERS = ["mercadopago", "inter"] as const;
+export type BillingProvider = (typeof BILLING_PROVIDERS)[number];
+export const BILLING_PROVIDER_LABELS: Record<BillingProvider, string> = { mercadopago: "Mercado Pago", inter: "Banco Inter" };
+
+/** Confere os dígitos verificadores de um CNPJ (aceita com ou sem pontuação). */
+export function isValidCnpj(value: string): boolean {
+  const d = value.replace(/\D/g, "");
+  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const digit = (len: number) => {
+    const weights = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const sum = weights.reduce((acc, w, i) => acc + w * Number(d[i]), 0);
+    const r = sum % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return digit(12) === Number(d[12]) && digit(13) === Number(d[13]);
+}
+
+/** 12345678000195 → 12.345.678/0001-95 */
+export function formatCnpj(value: string): string {
+  const d = value.replace(/\D/g, "");
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`;
+}
+
 const optInt = z.number().int().positive().nullable();
 const optMoney = z.number().nonnegative().nullable();
 
@@ -85,6 +112,8 @@ export const settingsSchemas = {
     on_expire: z.enum(["block", "view"]),
   }),
   billing: z.object({
+    /** Banco que recebe as assinaturas. */
+    provider: z.enum(BILLING_PROVIDERS).default("mercadopago"),
     /** Libera a criação de cobranças (checkout) pelo painel. A variável BILLING_ENABLED=true também libera. */
     enabled: z.boolean().default(false),
     /** Ambiente do Mercado Pago em uso. Produção cobra dinheiro de verdade. */
@@ -94,6 +123,19 @@ export const settingsSchemas = {
   }),
   /** Configurações gerais do site. */
   general: z.object({
+    /** Nome do produto, mostrado em todo o site, nos e-mails da cobrança e nos termos. */
+    site_name: z.string().trim().min(2, "Use pelo menos 2 letras").max(40).default(DEFAULT_SITE_NAME),
+    /** Dados da empresa que vende o serviço. Aparecem nos termos de uso e na política de privacidade. */
+    company_name: z.string().trim().max(160).default(""),
+    company_cnpj: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || isValidCnpj(v), "CNPJ inválido. Confira os números.")
+      .transform((v) => (v ? formatCnpj(v) : ""))
+      .default(""),
+    company_address: z.string().trim().max(240).default(""),
+    /** Encarregado pelo tratamento de dados pessoais (LGPD). */
+    dpo_name: z.string().trim().max(120).default(""),
     /** Endereço público do site (https://...). Vazio = o endereço definido no servidor. */
     site_url: z
       .string()
@@ -154,9 +196,17 @@ export const DEFAULT_SETTINGS: Settings = {
     mp_plan_id_prod: null,
     features: allFeatures(["assistant", "petitions", "documents"]),
   },
-  billing: { enabled: false, environment: "test", environment_changed_at: null },
+  billing: { provider: "mercadopago", enabled: false, environment: "test", environment_changed_at: null },
   trial: { days: 3, ai_requests: null, documents: null, petitions: null, max_tokens: null, on_expire: "block" },
-  general: { site_url: "", support_email: "" },
+  general: {
+    site_name: DEFAULT_SITE_NAME,
+    company_name: "",
+    company_cnpj: "",
+    company_address: "",
+    dpo_name: "",
+    site_url: "",
+    support_email: "",
+  },
   appearance: { accent: "#b9965b" },
   security: { maintenance: false, maintenance_message: "", signup_open: true, signup_closed_at: null },
   legal: {

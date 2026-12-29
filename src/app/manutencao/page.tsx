@@ -3,11 +3,11 @@ import { Icon } from "@/components/icons";
 import { siteSettings } from "@/lib/site-config";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Em manutenção — JusLegis" };
+export const metadata = { title: "Em manutenção" };
 
 export default async function Maintenance() {
   const { security, general } = await siteSettings();
-  const message = security.maintenance_message || "Estamos fazendo melhorias no JusLegis. Volte em alguns minutos.";
+  const message = security.maintenance_message || `Estamos fazendo melhorias no ${general.site_name}. Volte em alguns minutos.`;
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
       <div style={{ width: 440, maxWidth: "100%", background: "#fff", borderRadius: 20, padding: 36, boxShadow: "0 1px 3px rgba(23,25,28,.08)", display: "flex", flexDirection: "column", gap: 16, alignItems: "center", textAlign: "center" }}>
@@ -18,7 +18,7 @@ export default async function Maintenance() {
           {security.maintenance ? "Em manutenção" : "Tudo certo"}
         </h1>
         <p style={{ margin: 0, fontSize: 14, color: "var(--muted)", lineHeight: 1.6 }}>
-          {security.maintenance ? message : "O JusLegis já voltou a funcionar."}
+          {security.maintenance ? message : `O ${general.site_name} já voltou a funcionar.`}
           {security.maintenance && general.support_email ? ` Contato: ${general.support_email}.` : ""}
         </p>
         {!security.maintenance && (

@@ -1,5 +1,5 @@
 import type { MpEnvironment } from "@/lib/env";
-import type { Settings } from "@/lib/settings";
+import type { BillingProvider, Settings } from "@/lib/settings";
 
 // Regras para trocar o ambiente do Mercado Pago pelo painel. Funções puras, testadas em tests/billing-env.test.ts.
 
@@ -20,13 +20,24 @@ export type BillingChange =
  * - Ir para produção exige a frase de confirmação e um teste de conexão de produção com sucesso nas últimas 24 horas.
  * - Toda troca de ambiente desliga as cobranças, para que elas só voltem com uma decisão nova.
  * - O momento da troca é marcado pelo servidor.
+ * - Trocar de banco só vale para um banco pronto, e também desliga as cobranças.
  */
 export function applyBillingChange(
   before: Billing,
   next: Billing,
-  opts: { confirm?: string | null; lastProdCheckOkAt?: string | null; now?: Date },
+  opts: { confirm?: string | null; lastProdCheckOkAt?: string | null; now?: Date; readyProviders?: BillingProvider[] },
 ): BillingChange {
   const now = opts.now ?? new Date();
+  // Troca de banco: o novo banco precisa estar pronto, e as cobranças desligam até uma decisão nova.
+  if (next.provider !== before.provider) {
+    if (!(opts.readyProviders ?? ["mercadopago"]).includes(next.provider)) {
+      return { ok: false, status: 409, message: "Esse banco ainda não está ligado ao site. Nada foi alterado." };
+    }
+    if (next.environment !== before.environment) {
+      return { ok: false, status: 422, message: "Troque o banco e o ambiente em momentos separados. Nada foi alterado." };
+    }
+    return { ok: true, environmentChanged: false, value: { ...before, provider: next.provider, enabled: false } };
+  }
   if (next.environment === before.environment) {
     return { ok: true, environmentChanged: false, value: { ...next, environment_changed_at: before.environment_changed_at ?? null } };
   }
@@ -39,7 +50,7 @@ export function applyBillingChange(
       return { ok: false, status: 409, message: "Teste a conexão de produção (com sucesso) antes de trocar. Nada foi alterado." };
     }
   }
-  return { ok: true, environmentChanged: true, value: { enabled: false, environment: next.environment, environment_changed_at: now.toISOString() } };
+  return { ok: true, environmentChanged: true, value: { provider: next.provider, enabled: false, environment: next.environment, environment_changed_at: now.toISOString() } };
 }
 
 /** Campo do plano que guarda o ID do Mercado Pago em cada ambiente. */

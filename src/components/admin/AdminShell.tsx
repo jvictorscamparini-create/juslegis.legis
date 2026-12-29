@@ -26,7 +26,7 @@ const GROUPS: [string, Item[]][] = [
       { label: "Servidores MCP", icon: "term", href: "/admin/conexoes?tab=mcp" },
       { label: "Fontes jurídicas", icon: "landmark", href: "/admin/conexoes?tab=fontes" },
       { label: "Gerenciamento de APIs", icon: "plug", href: "/admin/apis" },
-      { label: "Mercado Pago", icon: "card", href: "/admin/mercado-pago?tab=planos" },
+      { label: "Cobrança e banco", icon: "card", href: "/admin/mercado-pago?tab=planos" },
       { label: "Webhooks", icon: "link", href: "/admin/mercado-pago?tab=webhooks" },
     ],
   ],
@@ -52,7 +52,7 @@ const GROUPS: [string, Item[]][] = [
   ],
 ];
 
-function Shell({ crumb, children }: { crumb: string; children: React.ReactNode }) {
+function Shell({ crumb, brand, children }: { crumb: string; brand: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const say = useToast();
@@ -74,7 +74,7 @@ function Shell({ crumb, children }: { crumb: string; children: React.ReactNode }
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "2px 8px 16px" }}>
           <LogoMark size={30} width={1.7} />
           <div style={{ lineHeight: 1.1 }}>
-            <div className="serif" style={{ fontSize: 22, letterSpacing: ".12em", color: "var(--paper)" }}>JUSLEGIS</div>
+            <div className="serif" style={{ fontSize: 22, letterSpacing: ".12em", color: "var(--paper)" }}>{brand.toUpperCase()}</div>
             <div style={{ fontSize: 9, letterSpacing: ".3em", color: "var(--gold)", fontWeight: 600 }}>ADMIN</div>
           </div>
         </div>
@@ -128,7 +128,7 @@ function Shell({ crumb, children }: { crumb: string; children: React.ReactNode }
   );
 }
 
-export default function AdminShell(props: { crumb: string; children: React.ReactNode }) {
+export default function AdminShell(props: { crumb: string; brand: string; children: React.ReactNode }) {
   return (
     <ToastProvider>
       <Suspense>

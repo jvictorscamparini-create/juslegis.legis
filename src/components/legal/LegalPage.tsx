@@ -1,11 +1,11 @@
 import Link from "next/link";
 
 /** Página de texto legal (termos e privacidade), com o aviso de rascunho enquanto não houver revisão jurídica. */
-export default function LegalPage({ title, updated, draft, children }: { title: string; updated: string; draft: boolean; children: React.ReactNode }) {
+export default function LegalPage({ title, updated, draft, brand, children }: { title: string; updated: string; draft: boolean; brand: string; children: React.ReactNode }) {
   return (
     <div style={{ minHeight: "100vh", background: "var(--paper)", padding: "48px 20px" }}>
       <article style={{ maxWidth: 760, margin: "0 auto", background: "#fff", borderRadius: 18, padding: "36px 32px", boxShadow: "0 1px 3px rgba(23,25,28,.08)", display: "flex", flexDirection: "column", gap: 14, fontSize: 14.5, lineHeight: 1.65 }}>
-        <Link href="/login" style={{ fontSize: 13, color: "var(--muted)" }}>← JusLegis</Link>
+        <Link href="/login" style={{ fontSize: 13, color: "var(--muted)" }}>← {brand}</Link>
         <h1 className="serif" style={{ margin: 0, fontSize: 36, fontWeight: 600 }}>{title}</h1>
         <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Última atualização: {updated}</div>
         {draft && (
@@ -19,10 +19,3 @@ export default function LegalPage({ title, updated, draft, children }: { title: 
     </div>
   );
 }
-
-/** Dados da empresa que o proprietário ainda precisa preencher. */
-export const COMPANY = {
-  name: "[razão social da empresa]",
-  cnpj: "[CNPJ]",
-  address: "[endereço]",
-};

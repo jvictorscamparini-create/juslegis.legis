@@ -11,7 +11,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     <>
       <div>
         <h1 className="h-page">{tab === "trial" ? "Teste gratuito" : "Plano padrão"}</h1>
-        <p className="sub">Único plano comercial da JusLegis. O advogado apenas assina e usa; valor, limites e recursos são definidos aqui e verificados no servidor.</p>
+        <p className="sub">Único plano comercial do site. O advogado apenas assina e usa; valor, limites e recursos são definidos aqui e verificados no servidor.</p>
       </div>
       <Tabs base="/admin/plano" current={tab} tabs={[["planos", "Plano padrão"], ["trial", "Teste gratuito"]]} />
       {tab === "trial" ? <TrialForm initial={s.trial} /> : <PlanForm initial={s.plan} />}

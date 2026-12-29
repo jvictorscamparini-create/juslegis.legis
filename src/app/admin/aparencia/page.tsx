@@ -9,7 +9,7 @@ export default async function AppearancePage() {
     <>
       <div>
         <h1 className="h-page">Aparência</h1>
-        <p className="sub">Escolha a cor de destaque do JusLegis. Vale para o site, o workspace e este painel.</p>
+        <p className="sub">Escolha a cor de destaque do site. Vale para o site, o workspace e este painel.</p>
       </div>
       <AppearanceForm initial={s.appearance} />
     </>

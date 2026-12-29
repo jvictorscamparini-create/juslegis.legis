@@ -1,20 +1,21 @@
-import LegalPage, { COMPANY } from "@/components/legal/LegalPage";
-import { siteSettings } from "@/lib/site-config";
+import LegalPage from "@/components/legal/LegalPage";
+import { companyInfo, siteSettings } from "@/lib/site-config";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Termos de uso — JusLegis" };
+export const metadata = { title: "Termos de uso" };
 
 export default async function TermsPage() {
-  const { general, plan } = await siteSettings();
-  const contact = general.support_email || "[e-mail de suporte]";
+  const { plan } = await siteSettings();
+  const c = await companyInfo();
+  const contact = c.email;
   const price = plan.price_brl ? plan.price_brl.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "[valor]";
   return (
-    <LegalPage title="Termos de uso" updated="19/12/2026" draft>
-      <p>Estes termos valem para quem usa o JusLegis, plataforma de apoio à advocacia oferecida por {COMPANY.name}, CNPJ {COMPANY.cnpj}. Ao criar uma conta, você declara que leu e aceita estes termos.</p>
-      <h2>1. O que é o JusLegis</h2>
-      <p>O JusLegis ajuda a redigir petições, analisar documentos e pesquisar legislação e jurisprudência com o apoio de inteligência artificial. O conteúdo gerado é uma sugestão de trabalho e precisa ser conferido por um profissional habilitado antes de qualquer uso.</p>
+    <LegalPage title="Termos de uso" updated="29/12/2026" draft brand={c.brand}>
+      <p>Estes termos valem para quem usa o {c.brand}, plataforma de apoio à advocacia oferecida por {c.name}, CNPJ {c.cnpj}. Ao criar uma conta, você declara que leu e aceita estes termos.</p>
+      <h2>1. O que é o {c.brand}</h2>
+      <p>O {c.brand} ajuda a redigir petições, analisar documentos e pesquisar legislação e jurisprudência com o apoio de inteligência artificial. O conteúdo gerado é uma sugestão de trabalho e precisa ser conferido por um profissional habilitado antes de qualquer uso.</p>
       <h2>2. Responsabilidade profissional</h2>
-      <p>O JusLegis não presta serviço de advocacia nem dá parecer jurídico. A decisão sobre o que protocolar, enviar ou orientar a um cliente é sempre sua. A inteligência artificial pode errar, citar normas revogadas ou decisões que não existem; confira as fontes antes de usar.</p>
+      <p>O {c.brand} não presta serviço de advocacia nem dá parecer jurídico. A decisão sobre o que protocolar, enviar ou orientar a um cliente é sempre sua. A inteligência artificial pode errar, citar normas revogadas ou decisões que não existem; confira as fontes antes de usar.</p>
       <h2>3. Conta e acesso</h2>
       <ul>
         <li>Você entra com e-mail e senha ou com a sua conta Google. Guarde seus dados de acesso; o uso da conta é de sua responsabilidade.</li>
@@ -31,7 +32,7 @@ export default async function TermsPage() {
       <h2>5. Seus documentos</h2>
       <p>Os documentos e textos que você envia continuam sendo seus. Eles são usados só para prestar o serviço, conforme a Política de privacidade.</p>
       <h2>6. Disponibilidade</h2>
-      <p>Trabalhamos para manter o JusLegis no ar, mas podem ocorrer interrupções para manutenção ou por falhas de fornecedores. Avisaremos quando possível.</p>
+      <p>Trabalhamos para manter o {c.brand} no ar, mas podem ocorrer interrupções para manutenção ou por falhas de fornecedores. Avisaremos quando possível.</p>
       <h2>7. Mudanças nestes termos</h2>
       <p>Podemos atualizar estes termos. Mudanças importantes serão avisadas na plataforma ou por e-mail antes de valerem.</p>
       <h2>8. Contato e foro</h2>
