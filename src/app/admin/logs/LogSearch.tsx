@@ -37,7 +37,7 @@ export function LogSearch({ initialRows }: { initialRows: LogItem[] }) {
           style={{ maxWidth: 380, fontSize: 13, padding: "10px 14px", borderRadius: 10 }}
         />
         <ExportCsvButton
-          filename="juslegis-admin-logs"
+          filename="admin-logs"
           headers={["Data", "Administrador", "Ação", "Alvo"]}
           rows={filtered.map((r) => [r.date, r.admin, r.action, r.target])}
         />

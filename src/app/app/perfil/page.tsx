@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { isAdminProfile, requireUser } from "@/lib/auth";
+import { brandName } from "@/lib/site-config";
 import { NameForm, PasswordForm } from "./ProfileForms";
 
-export const metadata = { title: "Perfil — JusLegis" };
+export const metadata = { title: "Perfil" };
 
 const card: React.CSSProperties = { background: "#fff", borderRadius: 18, padding: 24, boxShadow: "var(--shadow-card)", display: "flex", flexDirection: "column", gap: 14 };
 
 export default async function ProfilePage() {
   const { user, profile } = await requireUser();
+  const brand = await brandName();
   const admin = isAdminProfile(profile);
   const since = new Date(profile?.created_at ?? user.created_at).toLocaleDateString("pt-BR");
 
@@ -15,7 +17,7 @@ export default async function ProfilePage() {
     <div style={{ padding: "32px 36px 40px", display: "flex", flexDirection: "column", gap: 20, maxWidth: 1280, width: "100%", margin: "0 auto" }}>
       <div>
         <h1 className="h-page">Perfil</h1>
-        <p className="sub">Seus dados de acesso à JusLegis.</p>
+        <p className="sub">Seus dados de acesso ao {brand}.</p>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 16, alignItems: "start", maxWidth: 900 }}>
         <section style={card}>

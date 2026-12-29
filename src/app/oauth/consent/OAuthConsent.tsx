@@ -15,7 +15,7 @@ const SCOPE_LABELS: Record<string, string> = {
   profile: "Ver o seu nome",
 };
 
-export default function OAuthConsent({ authorizationId, configured }: { authorizationId: string | null; configured: boolean }) {
+export default function OAuthConsent({ brand, authorizationId, configured }: { brand: string; authorizationId: string | null; configured: boolean }) {
   const [details, setDetails] = useState<OAuthAuthorizationDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -101,7 +101,7 @@ export default function OAuthConsent({ authorizationId, configured }: { authoriz
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <LogoMark size={28} />
         <span className="serif" style={{ fontSize: 22, letterSpacing: ".14em" }}>
-          JUSLEGIS
+          {brand.toUpperCase()}
         </span>
       </div>
 
@@ -120,7 +120,7 @@ export default function OAuthConsent({ authorizationId, configured }: { authoriz
               Autorizar {details.client.name}
             </h1>
             <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: 14, lineHeight: 1.55 }}>
-              Este aplicativo quer acessar a sua conta da JusLegis para consultar os seus casos, petições, documentos e conversas.
+              Este aplicativo quer acessar a sua conta do {brand} para consultar os seus casos, petições, documentos e conversas.
             </p>
           </div>
 

@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { isBillingEnabled } from "@/lib/env";
 import { loadAccess, loadAllSettings, loadPublicSettings } from "@/lib/runtime";
+import { brandName } from "@/lib/site-config";
 import SubscribeButton from "./SubscribeButton";
 import CancelSubscriptionButton from "./CancelSubscriptionButton";
 
@@ -11,6 +12,7 @@ export default async function SubscriptionPage() {
   const { supabase, user } = await requireUser();
   const settings = await loadPublicSettings(supabase);
   const access = await loadAccess(supabase, user.id);
+  const brand = await brandName();
   const [{ data: sub }, { data: payments }] = await Promise.all([
     supabase.from("subscriptions").select("status,next_payment_date,environment").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("payments").select("mp_payment_id,amount,status,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(24),
@@ -37,8 +39,8 @@ export default async function SubscriptionPage() {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 16, alignItems: "start" }}>
         <section style={{ ...card, gap: 14 }}>
-          <div style={{ fontSize: 11, letterSpacing: ".14em", color: "var(--bronze)", fontWeight: 600 }}>PLANO JUSLEGIS</div>
-          <div className="serif" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.1 }}>JusLegis Essencial</div>
+          <div style={{ fontSize: 11, letterSpacing: ".14em", color: "var(--bronze)", fontWeight: 600 }}>PLANO {brand.toUpperCase()}</div>
+          <div className="serif" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.1 }}>{brand} Essencial</div>
           <div style={{ fontSize: 14, color: "var(--muted-2)", lineHeight: 1.55 }}>
             Acesso ao Assistente IA, petições, análise de documentos, pesquisa, agenda e arquivos, conforme os recursos habilitados pelo administrador da plataforma.
           </div>

@@ -129,7 +129,7 @@ export function PromptForm() {
   return (
     <Section title="Criar versão de prompt" desc="Instruções de sistema usadas pela IA. Um prompt ativo substitui a instrução padrão.">
       <label className="field">Nome<input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="field">Conteúdo<textarea className="textarea" rows={7} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Você é o assistente jurídico da JusLegis…" /></label>
+      <label className="field">Conteúdo<textarea className="textarea" rows={7} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Você é o assistente jurídico do site…" /></label>
       <ToggleRow label="Ativar esta versão" hint="Desativa o prompt ativo anterior" on={active} onClick={() => setActive(!active)} />
       <div><button className="btn btn-dark" onClick={create} disabled={busy || !name.trim() || !content.trim()}>{busy && <span className="spinner" />}Criar versão</button></div>
     </Section>

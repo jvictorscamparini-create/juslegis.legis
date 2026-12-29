@@ -29,7 +29,7 @@ export default async function IaPage({ searchParams }: { searchParams: Promise<{
             <DataTable
               cols={["Nome", "Versão", "Estado", "Criado em"]}
               rows={(prompts ?? []).map((p) => [p.name, `v${p.version}`, p.active ? <span key="a" className="tag tag-ok">Ativo</span> : "Inativo", new Date(p.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })])}
-              empty="Nenhum prompt criado. A instrução padrão da JusLegis está em uso."
+              empty="Nenhum prompt criado. A instrução padrão do site está em uso."
             />
           </Section>
         </>

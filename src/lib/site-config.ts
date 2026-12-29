@@ -2,7 +2,7 @@ import "server-only";
 import { isAdminProfile, type AdminAuthorizationProfile } from "@/lib/authorization";
 import { resolveMpEnvironment, siteUrl, type MpEnvironment } from "@/lib/env";
 import { loadAllSettings } from "@/lib/runtime";
-import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
+import { DEFAULT_SETTINGS, DEFAULT_SITE_NAME, type Settings } from "@/lib/settings";
 
 // Configurações do site lidas com cache curto: endereço público, cor, manutenção e cadastros.
 
@@ -13,6 +13,26 @@ export async function siteSettings(): Promise<Settings> {
   const value = (await loadAllSettings()) ?? DEFAULT_SETTINGS;
   cache = { at: Date.now(), value };
   return value;
+}
+
+/** Nome do produto, definido em Configurações gerais. */
+export async function brandName(): Promise<string> {
+  const s = await siteSettings();
+  return s.general.site_name || DEFAULT_SITE_NAME;
+}
+
+/** Dados da empresa para os textos legais, com marcadores visíveis onde ainda falta preencher. */
+export async function companyInfo() {
+  const { general } = await siteSettings();
+  return {
+    brand: general.site_name || DEFAULT_SITE_NAME,
+    name: general.company_name || "[razão social da empresa]",
+    cnpj: general.company_cnpj || "[CNPJ]",
+    address: general.company_address || "[endereço]",
+    dpo: general.dpo_name || "[nome do encarregado]",
+    email: general.support_email || "[e-mail de suporte]",
+    complete: !!(general.company_name && general.company_cnpj && general.dpo_name && general.support_email),
+  };
 }
 
 /** Endereço público do site: o do painel (Configurações gerais) ou, se vazio, o do servidor. */

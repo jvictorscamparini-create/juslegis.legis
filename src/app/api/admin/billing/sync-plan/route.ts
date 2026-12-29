@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { apiRequireAdmin, jsonError } from "@/lib/auth";
 import { isBillingEnabled, resolveMpEnvironment } from "@/lib/env";
 import { planIdField } from "@/lib/billing-env";
-import { publicSiteUrl } from "@/lib/site-config";
+import { brandName, publicSiteUrl } from "@/lib/site-config";
 import { mpRequest } from "@/lib/mercadopago";
 import { mergeSettings } from "@/lib/settings";
 
@@ -24,7 +24,7 @@ export async function POST() {
   const field = planIdField(env);
   const currentId = plan[field] ?? null;
   const body = {
-    reason: "JusLegis — Assinatura mensal",
+    reason: `${await brandName()} — Assinatura mensal`,
     auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.price_brl, currency_id: "BRL" },
     back_url: `${await publicSiteUrl()}/app/assinatura`,
   };

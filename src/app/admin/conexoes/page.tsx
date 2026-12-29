@@ -67,7 +67,7 @@ export default async function ConexoesPage({ searchParams }: { searchParams: Pro
         <ConnectionsPanel
           kind="mcp"
           title="Servidores MCP cadastrados"
-          desc="Servidores MCP dão ferramentas extras à IA do assistente e das petições. Funcionam com OpenRouter, OpenAI, Anthropic e serviços compatíveis (o Google Gemini não usa MCP). Só os ativos são usados."
+          desc="Servidores MCP dão ferramentas extras à IA do assistente e das petições. Funcionam com OpenRouter, OpenAI, Anthropic e serviços compatíveis (o Google Gemini não usa MCP). Só os ativos são usados. A cobrança das assinaturas não passa por aqui: o banco e as chaves dele ficam em Cobrança e banco."
           connections={of("mcp")}
           presets={PRESETS.mcp}
           canStore={canStore}

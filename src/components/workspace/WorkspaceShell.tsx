@@ -57,8 +57,9 @@ const TITLES: Record<string, string> = {
 };
 
 export type ShellUser = { email: string; isAdmin: boolean; planLabel: string };
+type ShellProps = { user: ShellUser; brand: string; children: React.ReactNode };
 
-function Shell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
+function Shell({ user, brand, children }: ShellProps) {
   const pathname = usePathname();
   const say = useToast();
   const [collapsed, setCollapsed] = useState(false);
@@ -74,7 +75,7 @@ function Shell({ user, children }: { user: ShellUser; children: React.ReactNode 
           {!collapsed && (
             <>
               <div className="serif" style={{ fontSize: 26, letterSpacing: ".14em", lineHeight: 1, fontWeight: 500, color: "var(--paper)" }}>
-                JUSLEGIS
+                {brand.toUpperCase()}
               </div>
               <div style={{ fontSize: 8.5, letterSpacing: ".26em", color: "var(--gold)" }}>INTELIGÊNCIA JURÍDICA</div>
             </>
@@ -127,7 +128,7 @@ function Shell({ user, children }: { user: ShellUser; children: React.ReactNode 
             <Icon name="menu" color="#17191C" width={1.8} />
           </button>
           <div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>
-            {TITLES[pathname] ?? "JusLegis"}
+            {TITLES[pathname] ?? brand}
           </div>
           <div style={{ flex: 1 }} />
           <Link href="/app/assinatura" className="tag hide-narrow" style={{ color: "var(--muted-2)" }}>
@@ -156,7 +157,7 @@ function Shell({ user, children }: { user: ShellUser; children: React.ReactNode 
                   </Link>
                   {user.isAdmin && (
                     <Link className="dropdown-item" href="/admin" onClick={() => setUserOpen(false)}>
-                      JusLegis Admin
+                      {brand} Admin
                     </Link>
                   )}
                   <form action="/auth/signout" method="post">
@@ -175,7 +176,7 @@ function Shell({ user, children }: { user: ShellUser; children: React.ReactNode 
   );
 }
 
-export default function WorkspaceShell(props: { user: ShellUser; children: React.ReactNode }) {
+export default function WorkspaceShell(props: ShellProps) {
   return (
     <ToastProvider>
       <Shell {...props} />

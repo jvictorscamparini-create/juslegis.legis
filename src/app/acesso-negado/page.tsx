@@ -2,13 +2,14 @@ import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { siteSettings } from "@/lib/site-config";
 
-export const metadata = { title: "Acesso negado — JusLegis" };
+export const metadata = { title: "Acesso negado" };
 
 export default async function AccessDenied({ searchParams }: { searchParams: Promise<{ motivo?: string }> }) {
   const { motivo } = await searchParams;
   const blocked = motivo === "bloqueado";
   const closed = motivo === "cadastros";
   const { general } = await siteSettings();
+  const brand = general.site_name;
   const contact = general.support_email ? ` Contato: ${general.support_email}.` : "";
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
@@ -35,7 +36,7 @@ export default async function AccessDenied({ searchParams }: { searchParams: Pro
         </h1>
         <p style={{ margin: 0, fontSize: 14, color: "var(--muted)", lineHeight: 1.6 }}>
           {blocked
-            ? `Sua conta está bloqueada. Entre em contato com o suporte da JusLegis.${contact}`
+            ? `Sua conta está bloqueada. Entre em contato com o suporte do ${brand}.${contact}`
             : closed
               ? `Os novos cadastros estão fechados no momento. Sua conta foi criada, mas ainda não tem acesso.${contact}`
               : "Sua conta não tem permissão para acessar a área administrativa. Se você é advogado, use o seu workspace."}
