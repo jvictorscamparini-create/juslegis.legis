@@ -115,6 +115,10 @@ function Shell({ crumb, brand, children }: { crumb: string; brand: string; child
           </button>
           <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{crumb}</div>
           <div style={{ flex: 1 }} />
+          <Link href="/app" className="switch-area" title="Abrir a área comercial, como os assinantes veem">
+            <Icon name="back" size={14} />
+            Ver o site
+          </Link>
           <form action="/auth/signout" method="post">
             <button type="submit" className="btn-link" style={{ marginRight: 8 }}>Sair</button>
           </form>

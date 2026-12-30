@@ -90,7 +90,7 @@ input, select, textarea { font-family: inherit; color: var(--ink); }
 
 /* Estrutura com menu lateral (workspace e admin) */
 .shell { display: flex; min-height: 100vh; width: 100%; background: var(--paper); }
-.sidebar { flex: none; background: var(--ink); display: flex; flex-direction: column; padding: 18px 8px 10px; position: sticky; top: 0; height: 100vh; transition: width .2s; }
+.sidebar { flex: none; background: var(--ink); display: flex; flex-direction: column; padding: 18px 8px 10px; position: sticky; top: 0; height: 100vh; height: 100dvh; transition: width .2s; }
 .sidebar nav { display: flex; flex-direction: column; gap: 1px; flex: 1; overflow: auto; padding-bottom: 8px; }
 .nav-head { font-size: 9.5px; letter-spacing: .14em; color: var(--sidebar-label); font-weight: 600; padding: 12px 12px 4px; }
 .nav-head:first-child { padding-top: 0; }
@@ -112,9 +112,12 @@ input, select, textarea { font-family: inherit; color: var(--ink); }
 .dropdown { position: absolute; right: 0; top: 44px; width: 210px; background: #fff; border-radius: 14px; box-shadow: 0 16px 40px rgba(23, 25, 28, .18); padding: 6px; z-index: 50; }
 .dropdown-item { display: block; width: 100%; padding: 9px 12px; border-radius: 8px; font-size: 13.5px; color: var(--ink); text-align: left; }
 .dropdown-item:hover { background: var(--paper); color: var(--ink); }
+.switch-area { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; background: var(--ink); color: var(--paper); }
+.switch-area:hover { background: var(--gold); color: var(--ink); }
 
 @media (max-width: 979px) {
-  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; transform: translateX(-100%); transition: transform .25s; width: 216px !important; }
+  /* No celular a barra ocupa a altura visível (top/bottom), não 100vh: no Android 100vh passa da tela e escondia o rodapé. */
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; height: auto; z-index: 40; transform: translateX(-100%); transition: transform .25s; width: 216px !important; }
   .sidebar.open { transform: translateX(0); }
   .sidebar.collapsed .nav-text { display: inline; }
   .sidebar.collapsed .nav-item { justify-content: flex-start; }
