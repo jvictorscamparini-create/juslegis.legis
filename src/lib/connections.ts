@@ -32,6 +32,8 @@ export const connectionSchema = z.object({
   /** Texto antes da chave no cabeçalho (ex.: "Bearer " ou "APIKey "). */
   prefix: z.string().max(30).default("Bearer "),
   enabled: z.boolean().default(true),
+  /** MCP: os assinantes também podem usar as ferramentas deste servidor na IA. Desligado, só o administrador usa. */
+  for_subscribers: z.boolean().default(false),
   notes: z.string().trim().max(400).default(""),
   ciphertext: z.string().nullable().default(null),
   last4: z.string().max(4).nullable().default(null),
@@ -50,6 +52,11 @@ export function parseConnections(value: unknown): Connection[] {
     if (parsed.success) out.push(parsed.data);
   }
   return out;
+}
+
+/** Conexões MCP ativas que valem para quem pergunta: o administrador vê todas; o assinante, só as liberadas. */
+export function mcpServersFor(list: Connection[], admin: boolean): Connection[] {
+  return list.filter((c) => c.kind === "mcp" && c.enabled && (admin || c.for_subscribers));
 }
 
 export function toPublic(c: Connection): PublicConnection {

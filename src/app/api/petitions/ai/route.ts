@@ -141,7 +141,7 @@ export async function POST(request: Request) {
   const result = await generate({
     config: settings.ai_model,
     instructions: (await activePrompt()) ?? undefined,
-    mcp: await enabledMcpServers(),
+    mcp: await enabledMcpServers({ admin: access.kind === "admin" }),
     input: [{ role: "user", content: [{ type: "input_text", text: buildPrompt(action, petition, verifiedSources, selection, currentText) }] }],
   });
   if (!result.ok) return jsonError(503, result.message, { code: result.code });

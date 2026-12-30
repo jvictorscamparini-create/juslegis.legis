@@ -17,6 +17,7 @@ const saveSchema = z.object({
   header: z.string().trim().max(60).optional(),
   prefix: z.string().max(30).optional(),
   enabled: z.boolean().optional(),
+  for_subscribers: z.boolean().optional(),
   notes: z.string().trim().max(400).optional(),
   secret: z.string().trim().max(SECRET_LIMITS.max).regex(/^\S*$/, "A chave não pode ter espaços.").optional(),
   removeSecret: z.boolean().optional(),

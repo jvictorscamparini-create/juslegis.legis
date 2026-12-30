@@ -248,6 +248,12 @@ function ConnectionRow({ c, onChanged }: { c: PublicConnection; onChanged: (msg:
     setBusy(null);
     onChanged(c.enabled ? `${c.name} desativado.` : `${c.name} ativado.`);
   }
+  async function toggleShare() {
+    setBusy("share");
+    await postJson("/api/admin/connections", { id: c.id, kind: c.kind, name: c.name, url: c.url, for_subscribers: !c.for_subscribers });
+    setBusy(null);
+    onChanged(c.for_subscribers ? `${c.name}: agora só você usa.` : `${c.name}: assinantes também podem usar.`);
+  }
   async function test() {
     setBusy("test");
     const { ok, data } = await postJson("/api/admin/connections/test", { id: c.id });
@@ -273,6 +279,12 @@ function ConnectionRow({ c, onChanged }: { c: PublicConnection; onChanged: (msg:
             {c.kind === "legal" ? ` · ${LEGAL_CATEGORY_LABELS[c.category]}` : c.hasSecret ? ` · chave termina em ${c.last4}` : " · sem chave"}
           </div>
           <div style={{ fontSize: 11.5, color: "var(--muted)" }}>{formatCheck(check)}</div>
+          {c.kind === "mcp" && (
+            <div style={{ fontSize: 11.5, color: "var(--muted)", display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
+              <Toggle on={c.for_subscribers} onClick={busy ? undefined : toggleShare} label={c.for_subscribers ? "Tirar dos assinantes" : "Liberar para os assinantes"} />
+              {c.for_subscribers ? "Os assinantes também usam (com a sua chave)." : "Só você usa na IA. Os assinantes não veem."}
+            </div>
+          )}
         </div>
         <span className={`tag${!c.enabled ? "" : check?.ok ? " tag-ok" : check ? " tag-err" : ""}`}>{!c.enabled ? "Desativado" : check ? (check.ok ? "Funcionando" : "Com erro") : "Ativo · não testado"}</span>
         <button className="btn btn-outline" style={small} onClick={test} disabled={!!busy}>{busy === "test" && <span className="spinner" />}Testar</button>

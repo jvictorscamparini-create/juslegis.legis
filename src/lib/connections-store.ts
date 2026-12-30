@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret, encryptSecret, parseMasterKey } from "@/lib/secret-crypto";
-import { CONNECTIONS_KEY, legalDomainsFrom, normalizeAddress, parseConnections, validHeader, type Connection, type ConnectionKind, type LegalCategory } from "@/lib/connections";
+import { CONNECTIONS_KEY, legalDomainsFrom, mcpServersFor, normalizeAddress, parseConnections, validHeader, type Connection, type ConnectionKind, type LegalCategory } from "@/lib/connections";
 import type { McpServer } from "@/lib/mcp-client";
 
 // Leitura e gravação das conexões do painel. Só o servidor (service role) grava; o texto cifrado
@@ -49,6 +49,7 @@ export type ConnectionInput = {
   header?: string;
   prefix?: string;
   enabled?: boolean;
+  for_subscribers?: boolean;
   notes?: string;
   /** Nova chave; vazio ou ausente mantém a atual. */
   secret?: string;
@@ -88,6 +89,7 @@ export async function saveConnection(input: ConnectionInput, userId: string): Pr
     header,
     prefix: (input.prefix ?? existing?.prefix ?? (header.toLowerCase() === "authorization" ? "Bearer " : "")).slice(0, 30),
     enabled: input.enabled ?? existing?.enabled ?? true,
+    for_subscribers: input.for_subscribers ?? existing?.for_subscribers ?? false,
     notes: (input.notes ?? existing?.notes ?? "").trim(),
     ciphertext,
     last4,
@@ -113,11 +115,14 @@ export async function recordConnectionCheck(id: string, check: { ok: boolean; de
 }
 
 /** Servidores MCP ativos, com a chave decifrada (só para uso no servidor). */
-export async function enabledMcpServers(): Promise<McpServer[]> {
+/**
+ * Servidores MCP que a IA pode usar nesta conversa. O administrador usa todos os ativos; os assinantes só os
+ * liberados para eles, porque a chave de cada servidor é a do dono do JusCerta (ex.: a conta do Mercado Pago).
+ */
+export async function enabledMcpServers(opts: { admin: boolean }): Promise<McpServer[]> {
   try {
     const list = await loadConnections();
-    return list
-      .filter((c) => c.kind === "mcp" && c.enabled)
+    return mcpServersFor(list, opts.admin)
       .map((c) => ({ id: c.id, name: c.name, url: c.url, token: connectionSecret(c) }));
   } catch {
     return [];
