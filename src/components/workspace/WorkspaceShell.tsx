@@ -131,6 +131,11 @@ function Shell({ user, brand, children }: ShellProps) {
             {TITLES[pathname] ?? brand}
           </div>
           <div style={{ flex: 1 }} />
+          {user.isAdmin && (
+            <Link href="/admin" className="switch-area" title="Abrir o painel do administrador">
+              Painel
+            </Link>
+          )}
           <Link href="/app/assinatura" className="tag hide-narrow" style={{ color: "var(--muted-2)" }}>
             {user.planLabel}
           </Link>
