@@ -124,6 +124,7 @@ export type CheckInfo = { ok: boolean; detail: string; at: string } | null;
 
 /** Executa um teste de conexão real no servidor e mostra o resultado devolvido. */
 export function useConnectionTest(service: string, initial: CheckInfo) {
+  const router = useRouter();
   const [state, setState] = useState<CheckInfo>(initial);
   const [running, setRunning] = useState(false);
   async function run() {
@@ -136,6 +137,8 @@ export function useConnectionTest(service: string, initial: CheckInfo) {
         ? { ok: !!data.ok, detail: data.detail, at: data.checkedAt }
         : { ok: false, detail: data.error ?? "Não foi possível executar o teste.", at: new Date().toISOString() },
     );
+    // Atualiza o restante da página (por exemplo, a lista do que falta para usar o Inter).
+    if (res?.ok) router.refresh();
   }
   return { state, running, run };
 }

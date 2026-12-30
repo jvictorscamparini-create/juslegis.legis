@@ -11,7 +11,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export async function POST(request: Request) {
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: "Webhook não configurado." }, { status: 503 });
-  const payload = (await request.json().catch(() => null)) as unknown;
+  const raw = await request.text().catch(() => "");
+  if (raw.length > 65_536) return NextResponse.json({ error: "Aviso grande demais." }, { status: 413 });
+  let payload: unknown = null;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    payload = null;
+  }
   if (!payload || typeof payload !== "object") return NextResponse.json({ ok: true, ignored: "corpo vazio" });
 
   const recs = new Set<string>();
@@ -26,12 +33,18 @@ export async function POST(request: Request) {
   };
   walk(payload);
 
-  const eventKey = `inter:${[...recs, ...txids].sort().join(",") || "vazio"}:${Date.now()}`;
-  const { data: event } = await admin
+  // Chave fixa por conteúdo: um reenvio idêntico do mesmo aviso é reconhecido e não é processado de novo.
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+  const eventKey = `inter:${hash}`;
+  const { data: event, error: eventError } = await admin
     .from("webhook_events")
     .insert({ provider: "inter", event_key: eventKey, type: txids.size ? "cobr" : "rec", signature_valid: false, payload })
     .select("id")
     .single();
+
+  if (eventError?.code === "23505") return NextResponse.json({ ok: true, ignored: "aviso repetido" });
+  if (!recs.size && !txids.size) return NextResponse.json({ ok: true, ignored: "nada a conferir" });
 
   const env = await activeMpEnvironment();
   const results: string[] = [];

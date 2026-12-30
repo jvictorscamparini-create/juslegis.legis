@@ -56,15 +56,16 @@ export async function PUT(request: Request) {
       const { data: check } = await supabase
         .from("integration_checks")
         .select("ok,created_at")
-        .eq("service", "mp_prod")
+        .eq("service", next.provider === "inter" ? "inter_prod" : "mp_prod")
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle<{ ok: boolean; created_at: string }>();
       lastProdCheckOkAt = check?.ok ? check.created_at : null;
     }
     let readyProviders: BillingProvider[] = ["mercadopago"];
-    if (next.provider === "inter" && before.provider !== "inter") {
-      const env = resolveMpEnvironment(before.environment);
+    // O Inter precisa estar pronto no ambiente que vai valer: ao escolher o banco e a cada troca de ambiente.
+    if (next.provider === "inter" && (before.provider !== "inter" || next.environment !== before.environment)) {
+      const env = resolveMpEnvironment(next.environment);
       const [{ data: interRow }, { data: check }] = await Promise.all([
         supabase.from("admin_settings").select("value").eq("key", "inter").maybeSingle(),
         supabase
