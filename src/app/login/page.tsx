@@ -5,6 +5,7 @@ import { postLoginPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/icons";
 import { siteSettings } from "@/lib/site-config";
 import { DEFAULT_SITE_NAME } from "@/lib/settings";
+import { trialLabel } from "@/lib/trial-label";
 import LoginForm from "./LoginForm";
 
 export const metadata = { title: "Entrar" };
@@ -16,7 +17,7 @@ const ERRORS: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; next?: string; recovery?: string; modo?: string }> }) {
   const { erro, next, recovery, modo } = await searchParams;
-  const { security, general } = await siteSettings();
+  const { security, general, trial } = await siteSettings();
   const brand = general.site_name || DEFAULT_SITE_NAME;
   const configured = isSupabaseConfigured();
   const safeNext = postLoginPath(next);
@@ -53,7 +54,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </div>
       <div style={{ background: "var(--paper)", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px 24px" }}>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, width: "100%" }}>
-          <LoginForm configured={configured} googleStatus={googleStatus} initialError={erro ? ERRORS[erro] ?? null : null} next={safeNext} recovery={recovery === "1"} signupOpen={security.signup_open} startInSignup={modo === "cadastro" && security.signup_open} />
+          <LoginForm configured={configured} googleStatus={googleStatus} initialError={erro ? ERRORS[erro] ?? null : null} next={safeNext} recovery={recovery === "1"} signupOpen={security.signup_open} trial={trialLabel(trial.days)} startInSignup={modo === "cadastro" && security.signup_open} />
           <div style={{ fontSize: 12, color: "var(--muted)" }}>
             <Link href="/termos">Termos de uso</Link> · <Link href="/privacidade">Política de privacidade</Link>
           </div>

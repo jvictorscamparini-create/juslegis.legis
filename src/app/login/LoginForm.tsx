@@ -48,6 +48,7 @@ export default function LoginForm({
   next,
   recovery,
   signupOpen = true,
+  trial = "72 horas",
   startInSignup = false,
 }: {
   configured: boolean;
@@ -58,6 +59,8 @@ export default function LoginForm({
   recovery: boolean;
   /** Novos cadastros abertos (Painel > Segurança). Fechado: some o "Criar conta". */
   signupOpen?: boolean;
+  /** Duração do teste gratuito como texto ("7 dias"), lida do painel; null quando não há teste. */
+  trial?: string | null;
   /** Abre direto na criação de conta (/login?modo=cadastro). */
   startInSignup?: boolean;
 }) {
@@ -268,7 +271,7 @@ export default function LoginForm({
               {up ? "Criar conta" : "Entrar"}
             </h2>
             <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.5 }}>
-              {up ? "Comece um teste gratuito de 72 horas, sem cartão e sem cobrança automática." : "Acesse seu workspace jurídico."}
+              {up ? (trial ? `Comece um teste gratuito de ${trial}, sem cartão e sem cobrança automática.` : "Crie sua conta para assinar.") : "Acesse seu workspace jurídico."}
             </div>
           </div>
           <button
@@ -416,7 +419,7 @@ export default function LoginForm({
           </div>
           )}
           <div style={{ fontSize: 12, color: "var(--muted)", textAlign: "center", lineHeight: 1.5 }}>
-            {up ? "Só pedimos e-mail e senha, ou a sua conta Google. " : ""}Sem CPF, telefone ou endereço. Teste gratuito de 72 horas, sem cartão.
+            {up ? "Só pedimos e-mail e senha, ou a sua conta Google. " : ""}Sem CPF, telefone ou endereço.{trial ? ` Teste gratuito de ${trial}, sem cartão.` : ""}
           </div>
         </>
       ) : step === "code" ? (
