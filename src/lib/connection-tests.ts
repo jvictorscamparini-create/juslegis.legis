@@ -5,6 +5,7 @@ import { compatibleBaseUrl, generate } from "@/lib/ai";
 import { AI_PROVIDER_INFO, DEFAULT_SETTINGS, researchModel, researchProvider, type Settings } from "@/lib/settings";
 import { extraLegalDomains } from "@/lib/connections-store";
 import { mpRequest } from "@/lib/mercadopago";
+import { testInterConnection } from "@/lib/inter";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchOfficialLegalSources } from "@/lib/legal-research";
 import { testMcpServer } from "@/lib/mcp-client";
@@ -13,7 +14,7 @@ import type { Connection } from "@/lib/connections";
 // Testes de conexão reais: cada um chama o serviço de verdade e só reporta sucesso se ele responder.
 
 export type CheckResult = { ok: boolean; detail: string };
-export const SERVICES = ["openai", "mp_test", "mp_prod", "supabase", "legal"] as const;
+export const SERVICES = ["openai", "mp_test", "mp_prod", "supabase", "legal", "inter_test", "inter_prod"] as const;
 export type Service = (typeof SERVICES)[number];
 
 export function isService(s: string): s is Service {
@@ -138,6 +139,11 @@ export async function runCheck(service: Service, config: Settings["ai_model"]): 
       return testSupabase();
     case "legal":
       return testLegal(config);
+    case "inter_test":
+    case "inter_prod": {
+      const r = await testInterConnection(service === "inter_prod" ? "prod" : "test");
+      return r.ok ? { ok: true, detail: r.data } : { ok: false, detail: r.message };
+    }
   }
 }
 

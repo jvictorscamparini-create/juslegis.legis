@@ -31,7 +31,7 @@ export default async function MercadoPagoPage({ searchParams }: { searchParams: 
   if (tab === "planos") {
     body = (
       <>
-        <BankSection billing={s.billing} mpConnected={!!checks[env === "prod" ? "mp_prod" : "mp_test"]?.ok} />
+        <BankSection settings={s} mpConnected={!!checks[env === "prod" ? "mp_prod" : "mp_test"]?.ok} checks={checks} siteUrl={await publicSiteUrl()} />
         <Section title="Conta recebedora" desc="Todas as assinaturas são pagas à única conta empresarial PJ do proprietário. Clientes não configuram gateway, tokens ou webhooks.">
           <div className="grid-auto">
             <ReadOnlyField label="Conta recebedora" value={checks[env === "prod" ? "mp_prod" : "mp_test"]?.ok ? "Conectada (último teste)" : "Não conectada ou não testada"} />

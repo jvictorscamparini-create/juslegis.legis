@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { addMonths, normalizeCpf, startInterSubscription, todayInBrazil } from "@/lib/inter";
 import { apiRequireUser, jsonError } from "@/lib/auth";
 import { isBillingEnabled, resolveMpEnvironment } from "@/lib/env";
 import { brandName, publicSiteUrl } from "@/lib/site-config";
@@ -7,11 +9,15 @@ import { mpRequest, type MpPreapproval } from "@/lib/mercadopago";
 import { loadAllSettings } from "@/lib/runtime";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+const interBody = z.object({ cpf: z.string().max(20), name: z.string().trim().min(3).max(140) });
+
 /**
- * Inicia a assinatura mensal no checkout do Mercado Pago.
- * O acesso só é liberado quando o webhook confirmar o status "authorized" consultando a API.
+ * Inicia a assinatura mensal no banco escolhido no painel.
+ * - Mercado Pago: devolve o endereço do checkout. O acesso só é liberado quando o webhook confirmar o status.
+ * - Inter: devolve o Pix Copia e Cola da Jornada 3 (primeiro mês pago agora e autorização do Pix Automático).
+ *   O acesso só é liberado quando o Inter confirmar a recorrência aprovada e o primeiro Pix pago.
  */
-export async function POST() {
+export async function POST(request: Request) {
   const auth = await apiRequireUser();
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth.ctx;
@@ -20,10 +26,7 @@ export async function POST() {
   const admin = createAdminClient();
   if (!settings || !admin) return jsonError(503, "Servidor sem configuração completa. Nenhuma cobrança foi iniciada.");
   if (!isBillingEnabled(settings.billing.enabled)) {
-    return jsonError(503, "O checkout seguro do Mercado Pago ainda não está habilitado. Nenhuma cobrança foi iniciada.");
-  }
-  if (settings.billing.provider !== "mercadopago") {
-    return jsonError(503, "A cobrança por este banco ainda não está disponível. Nenhuma cobrança foi iniciada.");
+    return jsonError(503, "As assinaturas ainda não estão abertas. Nenhuma cobrança foi iniciada.");
   }
   const plan = settings.plan;
   if (!plan.available || !plan.price_brl) return jsonError(409, "O plano ainda não está disponível para novas assinaturas.");
@@ -37,6 +40,36 @@ export async function POST() {
   if (existing) return jsonError(409, "Você já possui uma assinatura ativa.");
 
   const env = resolveMpEnvironment(settings.billing.environment);
+
+  if (settings.billing.provider === "inter") {
+    const body = interBody.safeParse(await request.json().catch(() => null));
+    const cpf = body.success ? normalizeCpf(body.data.cpf) : null;
+    if (!body.success || !cpf) return jsonError(422, "Informe um CPF válido e o nome completo. O Pix Automático exige os dois.");
+    const { inter } = settings;
+    if (!inter.pix_key) return jsonError(503, "A chave Pix do Inter não foi configurada. Nenhuma cobrança foi iniciada.");
+    const brand = await brandName();
+    const started = await startInterSubscription(env, {
+      userId: user.id,
+      cpf,
+      name: body.data.name,
+      amount: plan.price_brl,
+      pixKey: inter.pix_key,
+      description: `${brand} assinatura mensal`,
+      firstRecurringDate: addMonths(todayInBrazil(), 1),
+    });
+    if (!started.ok) return jsonError(502, `O Inter não criou a assinatura: ${started.message}. Nenhuma cobrança foi feita.`);
+    await admin.from("subscriptions").insert({
+      user_id: user.id,
+      provider: "inter",
+      inter_id_rec: started.data.idRec,
+      inter_first_txid: started.data.txid,
+      status: "pending",
+      environment: env,
+      updated_at: new Date().toISOString(),
+    });
+    return NextResponse.json({ pix: started.data.pixCopiaECola });
+  }
+
   const res = await mpRequest<MpPreapproval>(env, "/preapproval", {
     method: "POST",
     idempotencyKey: randomUUID(),

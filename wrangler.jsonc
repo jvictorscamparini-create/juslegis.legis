@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "juslegis",
-  "main": ".open-next/worker.js",
+  // Site do OpenNext com o agendador diário (cloudflare/worker.ts).
+  "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -9,6 +10,15 @@
     "binding": "ASSETS"
   },
   "observability": { "enabled": true },
+  // Ciclo diário das assinaturas do Inter: 12h UTC = 9h em Brasília.
+  "triggers": { "crons": ["0 12 * * *"] },
+  // Certificados do Banco Inter (mTLS). Depois de instalar com
+  //   npx wrangler mtls-certificate upload --cert inter.crt --key inter.key --name inter-producao
+  // tire o comentário e cole o id devolvido. Para o teste (sandbox), use INTER_CERT_SANDBOX.
+  // "mtls_certificates": [
+  //   { "binding": "INTER_CERT", "certificate_id": "<id do certificado de produção>" },
+  //   { "binding": "INTER_CERT_SANDBOX", "certificate_id": "<id do certificado de teste>" }
+  // ],
   "workers_dev": true,
   // Sem URLs de prévia públicas por versão: só o endereço workers.dev principal.
   "preview_urls": false,
