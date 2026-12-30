@@ -147,7 +147,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const result = await generate({ config: settings.ai_model, instructions: (await activePrompt()) ?? undefined, input, mcp: await enabledMcpServers() });
+  const result = await generate({ config: settings.ai_model, instructions: (await activePrompt()) ?? undefined, input, mcp: await enabledMcpServers({ admin: access.kind === "admin" }) });
   if (!result.ok) return respond(result.message, "error", result.code);
 
   await recordUsage({
