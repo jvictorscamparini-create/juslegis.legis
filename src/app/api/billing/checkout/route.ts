@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { addMonths, normalizeCpf, startInterSubscription, todayInBrazil } from "@/lib/inter";
+import { addMonths, normalizeCpf, cancelInterRec, startInterSubscription, todayInBrazil } from "@/lib/inter";
 import { apiRequireUser, jsonError } from "@/lib/auth";
 import { isBillingEnabled, resolveMpEnvironment } from "@/lib/env";
 import { brandName, publicSiteUrl } from "@/lib/site-config";
@@ -47,6 +47,20 @@ export async function POST(request: Request) {
     if (!body.success || !cpf) return jsonError(422, "Informe um CPF válido e o nome completo. O Pix Automático exige os dois.");
     const { inter } = settings;
     if (!inter.pix_key) return jsonError(503, "A chave Pix do Inter não foi configurada. Nenhuma cobrança foi iniciada.");
+    // Um Pix anterior ainda não pago é cancelado no Inter antes de gerar outro, para não deixar recorrência solta.
+    const { data: stale } = await admin
+      .from("subscriptions")
+      .select("id,inter_id_rec,environment")
+      .eq("user_id", user.id)
+      .eq("provider", "inter")
+      .eq("status", "pending");
+    for (const old of stale ?? []) {
+      if (old.inter_id_rec) {
+        const cancelled = await cancelInterRec(old.environment === "prod" ? "prod" : "test", old.inter_id_rec);
+        if (!cancelled.ok && cancelled.status !== 404) return jsonError(502, "Não foi possível cancelar o Pix anterior no Inter. Tente de novo em instantes.");
+      }
+      await admin.from("subscriptions").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", old.id);
+    }
     const brand = await brandName();
     const started = await startInterSubscription(env, {
       userId: user.id,
@@ -58,7 +72,7 @@ export async function POST(request: Request) {
       firstRecurringDate: addMonths(todayInBrazil(), 1),
     });
     if (!started.ok) return jsonError(502, `O Inter não criou a assinatura: ${started.message}. Nenhuma cobrança foi feita.`);
-    await admin.from("subscriptions").insert({
+    const { error: insertError } = await admin.from("subscriptions").insert({
       user_id: user.id,
       provider: "inter",
       inter_id_rec: started.data.idRec,
@@ -67,6 +81,10 @@ export async function POST(request: Request) {
       environment: env,
       updated_at: new Date().toISOString(),
     });
+    if (insertError) {
+      await cancelInterRec(env, started.data.idRec);
+      return jsonError(503, "Não foi possível registrar a assinatura. Nenhuma cobrança foi feita; tente de novo.");
+    }
     return NextResponse.json({ pix: started.data.pixCopiaECola });
   }
 

@@ -25,7 +25,8 @@ export async function POST() {
     if (!res.ok || res.data.status !== "CANCELADA") return jsonError(502, "O Inter não confirmou o cancelamento.");
     const admin = createAdminClient();
     if (!admin) return jsonError(503, "Cancelamento confirmado, mas não foi possível atualizar o registro local.");
-    await admin.from("subscriptions").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", subscription.id);
+    const { error } = await admin.from("subscriptions").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", subscription.id);
+    if (error) return jsonError(503, "O Inter confirmou o cancelamento, mas o registro local não foi atualizado. Tente de novo.");
     return NextResponse.json({ ok: true });
   }
   if (!subscription?.mp_preapproval_id) return jsonError(404, "Nenhuma assinatura ativa foi encontrada.");

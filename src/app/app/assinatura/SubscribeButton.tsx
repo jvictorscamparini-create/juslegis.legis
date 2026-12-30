@@ -21,10 +21,17 @@ export default function SubscribeButton({ disabled, provider }: { disabled: bool
     if (!pix) return;
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
+    let tries = 0;
     const tick = async () => {
       const res = await fetch("/api/billing/inter/status").catch(() => null);
       const data = res ? await res.json().catch(() => ({})) : {};
       if (stop) return;
+      tries++;
+      if (data.status === "none" || res?.status === 401 || tries > 150) {
+        say("Não consegui confirmar o pagamento por aqui. Se você já pagou, atualize a página em alguns minutos.");
+        setPix(null);
+        return;
+      }
       if (data.status === "authorized") {
         say("Pagamento confirmado. Sua assinatura está ativa.");
         setPix(null);
@@ -71,8 +78,8 @@ export default function SubscribeButton({ disabled, provider }: { disabled: bool
 
   async function copy() {
     if (!pix) return;
-    await navigator.clipboard.writeText(pix).catch(() => null);
-    say("Código Pix copiado.");
+    const copied = await (navigator.clipboard?.writeText(pix).then(() => true) ?? Promise.resolve(false)).catch(() => false);
+    say(copied ? "Código Pix copiado." : "Não deu para copiar sozinho. Selecione o código e copie.");
   }
 
   if (pix) {

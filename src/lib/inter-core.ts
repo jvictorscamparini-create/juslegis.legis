@@ -94,3 +94,42 @@ export function isInChargeWindow(dueDate: string, today: string): boolean {
   const days = Math.round((Date.parse(dueDate) - Date.parse(today)) / 86_400_000);
   return days >= 3 && days <= 9;
 }
+
+/** Soma dias a uma data AAAA-MM-DD. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Dias entre hoje e o vencimento (negativo quando já venceu). */
+export function daysUntil(dueDate: string, today: string): number {
+  return Math.round((Date.parse(dueDate) - Date.parse(today)) / 86_400_000);
+}
+
+type SubStatus = "pending" | "authorized" | "paused" | "cancelled";
+
+/**
+ * Novo status de uma assinatura a partir da recorrência e do primeiro Pix.
+ * firstPaid null quer dizer que a consulta falhou: nesse caso nada muda.
+ * Cancelada continua cancelada, e pausada só volta com uma mensalidade paga.
+ */
+export function nextSubscriptionStatus(current: string, recStatus: string, firstPaid: boolean | null): SubStatus | null {
+  const rec = recToSubscriptionStatus(recStatus);
+  if (rec === "cancelled") return "cancelled";
+  if (current === "cancelled") return "cancelled";
+  if (current === "paused") return "paused";
+  if (rec === "pending") return current === "authorized" ? "authorized" : "pending";
+  if (firstPaid === null) return null;
+  return firstPaid ? "authorized" : current === "authorized" ? "authorized" : "pending";
+}
+
+/** Status depois de uma mensalidade paga: libera o acesso, menos para quem já cancelou. */
+export function statusAfterApprovedCharge(current: string): SubStatus {
+  return current === "cancelled" ? "cancelled" : "authorized";
+}
+
+/** Próxima data de cobrança depois de pagar o vencimento `due`. Repetir a chamada não avança duas vezes. */
+export function nextDateAfterPayment(currentNext: string | null, due: string): string {
+  const after = addMonths(due, 1);
+  if (!currentNext) return after;
+  return currentNext.slice(0, 10) <= due ? after : currentNext.slice(0, 10);
+}

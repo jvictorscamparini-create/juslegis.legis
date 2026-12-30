@@ -49,3 +49,37 @@ describe("inter-core", () => {
     expect(interCertBinding("test")).toBe("INTER_CERT_SANDBOX");
   });
 });
+
+import { addDays, daysUntil, nextDateAfterPayment, nextSubscriptionStatus, statusAfterApprovedCharge } from "@/lib/inter-core";
+
+describe("transições de assinatura do Inter", () => {
+  it("não reabre assinatura cancelada nem pausada por aviso de recorrência", () => {
+    expect(nextSubscriptionStatus("cancelled", "APROVADA", true)).toBe("cancelled");
+    expect(nextSubscriptionStatus("paused", "APROVADA", true)).toBe("paused");
+  });
+  it("recorrência cancelada no banco cancela a assinatura", () => {
+    expect(nextSubscriptionStatus("authorized", "CANCELADA", true)).toBe("cancelled");
+  });
+  it("falha ao consultar o primeiro Pix não muda nada", () => {
+    expect(nextSubscriptionStatus("authorized", "APROVADA", null)).toBeNull();
+    expect(nextSubscriptionStatus("pending", "APROVADA", null)).toBeNull();
+  });
+  it("libera só com recorrência aprovada e primeiro Pix pago", () => {
+    expect(nextSubscriptionStatus("pending", "APROVADA", true)).toBe("authorized");
+    expect(nextSubscriptionStatus("pending", "APROVADA", false)).toBe("pending");
+    expect(nextSubscriptionStatus("pending", "CRIADA", false)).toBe("pending");
+  });
+  it("mensalidade paga não reativa cancelada", () => {
+    expect(statusAfterApprovedCharge("cancelled")).toBe("cancelled");
+    expect(statusAfterApprovedCharge("paused")).toBe("authorized");
+  });
+  it("avança a próxima data uma vez só", () => {
+    expect(nextDateAfterPayment("2027-01-10", "2027-01-10")).toBe("2027-02-10");
+    expect(nextDateAfterPayment("2027-02-10", "2027-01-10")).toBe("2027-02-10");
+    expect(nextDateAfterPayment(null, "2027-01-10")).toBe("2027-02-10");
+  });
+  it("conta dias", () => {
+    expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
+    expect(daysUntil("2027-01-02", "2026-12-30")).toBe(3);
+  });
+});
